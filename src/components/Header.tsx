@@ -40,7 +40,7 @@ export function Header() {
     <header
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? 'bg-stone-50/90 backdrop-blur-md border-b border-stone-200'
+          ? 'bg-zinc-950/80 backdrop-blur-md border-b border-zinc-800 shadow-sm shadow-zinc-900/50'
           : 'bg-transparent'
       }`}
     >
@@ -52,7 +52,7 @@ export function Header() {
             e.preventDefault();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="text-stone-900 font-semibold text-lg tracking-tight hover:text-blue-600 transition-colors duration-200"
+          className="text-zinc-100 font-semibold text-lg tracking-tight hover:text-emerald-400 transition-colors duration-200"
         >
           VS
         </a>
@@ -68,12 +68,12 @@ export function Header() {
                   href={href}
                   onClick={(e) => handleNavClick(e, href)}
                   className={`relative text-sm font-medium transition-colors duration-200 py-1 ${
-                    isActive ? 'text-blue-600' : 'text-stone-500 hover:text-stone-900'
+                    isActive ? 'text-zinc-50' : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   {label}
                   {isActive && (
-                    <span className="absolute -bottom-1 left-0 right-0 h-0.5 bg-blue-600 rounded-full" />
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 h-1 w-1 bg-emerald-500 rounded-full shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
                   )}
                 </a>
               </li>
@@ -84,7 +84,7 @@ export function Header() {
         {/* Mobile menu button */}
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="md:hidden p-2 text-stone-600 hover:text-stone-900 transition-colors"
+          className="md:hidden p-2 text-zinc-400 hover:text-zinc-100 transition-colors"
           aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={mobileMenuOpen}
         >
@@ -115,7 +115,7 @@ export function Header() {
 
       {/* Mobile menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-stone-50/95 backdrop-blur-md border-b border-stone-200">
+        <div className="md:hidden bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800">
           <ul className="px-6 py-4 space-y-4">
             {navLinks.map(({ label, href }) => {
               const sectionId = href.replace('#', '');
@@ -126,7 +126,7 @@ export function Header() {
                     href={href}
                     onClick={(e) => handleNavClick(e, href)}
                     className={`block text-base font-medium transition-colors ${
-                      isActive ? 'text-blue-600' : 'text-stone-600 hover:text-stone-900'
+                      isActive ? 'text-emerald-400' : 'text-zinc-400 hover:text-zinc-200'
                     }`}
                   >
                     {label}

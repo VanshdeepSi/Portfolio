@@ -41,11 +41,9 @@ export const heroContent: HeroContent = {
 // ─────────────────────────────────────────────
 
 export const aboutContent: AboutContent = {
-  bio: `I'm an ECE undergrad at Thapar Institute (2025–2029) who'd rather build things than talk about building things. My interests cut across web development, machine learning, and app dev — with game development next on the list. I don't like staying in one lane; I'd rather understand how everything connects.
+  bio: `I'm an Electronics and Computer Engineering undergrad at Thapar Institute (2025–2029) who'd rather build things than talk about building things. My interests cut across web development, machine learning, and app dev — with game development next on the list. I don't like staying in one lane; I'd rather understand how everything connects.
 
-Right now, my work ranges from shipping full-stack web apps with Next.js and TypeScript to training ML models in Python. I'm actively grinding DSA in C++, and I'm part of the Microsoft Learn Student Chapter at Thapar.
-
-I'm open to internships and collaborative projects — if you're working on something interesting, I'd like to hear about it.`,
+Right now, my work ranges from shipping full-stack web apps with Next.js and TypeScript to training ML models in Python. I'm actively grinding DSA in C++, and I'm part of the Microsoft Learn Student Chapter at Thapar.`,
 };
 
 // ─────────────────────────────────────────────
@@ -132,7 +130,10 @@ export const projects: Project[] = [
     description:
       'Full-stack web app that dynamically evaluates livability across Delhi NCR. Uses a custom algorithm to calculate Noise Risk, Air Quality, and Event Density by parsing real-time geospatial data from OpenStreetMap and the Overpass API.',
     tech: ['Next.js', 'Tailwind CSS', 'Leaflet', 'Overpass API'],
-    links: [],
+    links: [
+      { label: 'Live Demo', url: 'https://area-vibe-ecru.vercel.app/' },
+      { label: 'GitHub', url: 'https://github.com/VanshdeepSi/AreaVibe' },
+    ],
   },
   {
     title: 'Prism Web',
@@ -142,7 +143,8 @@ export const projects: Project[] = [
       'Real-time browser experience where your hand movements drive a WebGL fluid simulation. Uses MediaPipe hand tracking via webcam to detect fingertips, draws structured beam topology between hands, applies dynamically-clipped filter regions on the live video feed, and generates physics-based sparkle particles — all at 60fps with stabilized tracking.',
     tech: ['JavaScript', 'WebGL', 'MediaPipe Vision', 'Canvas 2D', 'Fluid Dynamics'],
     links: [
-      /* TODO: add live link or GitHub if available */
+      { label: 'Live Demo', url: 'https://prism-web-xi.vercel.app/' },
+      { label: 'GitHub', url: 'https://github.com/VanshdeepSi/prism-web' },
     ],
   },
   {
@@ -152,7 +154,10 @@ export const projects: Project[] = [
     description:
       'End-to-end ML platform predicting delivery failures and regional delay risks for logistics companies. Trained an XGBoost model on historical data, engineered regional pattern features, and built a full-stack web app to visualize real-time risk scores and cost estimates.',
     tech: ['Python', 'Machine Learning', 'XGBoost', 'Next.js', 'Data Modeling'],
-    links: [],
+    links: [
+      { label: 'Live Demo', url: 'https://routemind-jnb7.onrender.com' },
+      { label: 'GitHub', url: 'https://github.com/VanshdeepSi/RouteMind' },
+    ],
   },
 ];
 
@@ -171,11 +176,6 @@ export const experience: ExperienceItem[] = [
     org: 'Project Seal — AI evaluation fellowship via Handshake',
     period: '',
   },
-  {
-    title: 'Participant',
-    org: 'Smart India Hackathon (SIH) 2026',
-    period: '',
-  },
 ];
 
 // ─────────────────────────────────────────────
@@ -183,7 +183,7 @@ export const experience: ExperienceItem[] = [
 // ─────────────────────────────────────────────
 
 export const interests: string =
-  'Off the keyboard: football fan (Messi & Argentina, always), gaming (GTA Online, Call of Duty), and a soft spot for dark psychological thrillers.';
+  "When I'm not writing code or debugging late into the night, you'll probably find me staying active. I'm a passionate swimmer and enjoy playing football whenever I get the chance. I believe in maintaining a strong balance between focused technical work and physical health.";
 
 // ─────────────────────────────────────────────
 // Contact
@@ -196,8 +196,8 @@ export const contactContent: ContactContent = {
   links: [
     {
       platform: 'Email',
-      url: 'mailto:your@email.com' /* TODO: add your email */,
-      label: 'your@email.com' /* TODO: add your email */,
+      url: 'mailto:vanshdeepsb@gmail.com',
+      label: 'vanshdeepsb@gmail.com',
     },
     {
       platform: 'GitHub',

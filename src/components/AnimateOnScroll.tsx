@@ -74,7 +74,9 @@ export function AnimateOnScroll({
 }
 
 // Child item variant — used inside stagger containers
-export const staggerChildVariants = {
+import type { Variants } from 'framer-motion';
+
+export const staggerChildVariants: Variants = {
   hidden: { opacity: 0, y: 20 },
   visible: {
     opacity: 1,
