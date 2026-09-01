@@ -123,10 +123,10 @@ export function Hero() {
             </div>
             <div className="space-y-3 font-mono text-xs sm:text-sm text-zinc-400">
               <p><span className="text-emerald-400">const</span> <span className="text-zinc-100">developer</span> = {'{'}</p>
-              <p className="pl-4">name: <span className="text-emerald-300">'Vanshdeep Singh'</span>,</p>
-              <p className="pl-4">role: <span className="text-emerald-300">'Software Engineer'</span>,</p>
-              <p className="pl-4">skills: [<span className="text-emerald-300">'React'</span>, <span className="text-emerald-300">'Next.js'</span>, <span className="text-emerald-300">'TypeScript'</span>],</p>
-              <p className="pl-4">passion: <span className="text-emerald-300">'Building cool things'</span></p>
+              <p className="pl-4">name: <span className="text-emerald-300">&apos;Vanshdeep Singh&apos;</span>,</p>
+              <p className="pl-4">role: <span className="text-emerald-300">&apos;Software Engineer&apos;</span>,</p>
+              <p className="pl-4">skills: [<span className="text-emerald-300">&apos;React&apos;</span>, <span className="text-emerald-300">&apos;Next.js&apos;</span>, <span className="text-emerald-300">&apos;TypeScript&apos;</span>],</p>
+              <p className="pl-4">passion: <span className="text-emerald-300">&apos;Building cool things&apos;</span></p>
               <p>{'};'}</p>
             </div>
           </motion.div>
