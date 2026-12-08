@@ -28,6 +28,9 @@ const ARCHIVE_MATTE_BG: Record<string, { bg: string; tagLight: boolean }> = {
   meridian: { bg: '#19140F', tagLight: false },
   bhurakshak: { bg: '#0F1E1B', tagLight: false },
   'tata-steel-crack-detection': { bg: '#171B22', tagLight: false },
+  areavibe: { bg: '#1D1B18', tagLight: false },
+  'prism-web': { bg: '#14121C', tagLight: false },
+  routemind: { bg: '#12191E', tagLight: false },
 };
 
 export function ProjectsCinemaReel({

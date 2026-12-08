@@ -264,6 +264,96 @@ export const PORTFOLIO_DATA = {
       featured: true,
       theme: { bg: '#111317', cardBg: '#111317', accent: '#F59E0B', polarity: 'dark' },
     },
+    {
+      id: 'areavibe',
+      index: '07',
+      title: 'AreaVibe',
+      tagline: 'Real-time Delhi NCR neighborhood livability analyzer.',
+      year: '2026',
+      category: 'Geospatial Web',
+      role: 'Full-Stack & Geospatial Developer',
+      summary:
+        'Spatial web application scoring livability across Delhi NCR neighborhoods by querying live OpenStreetMap geometry through the Overpass API.',
+      challenge:
+        'Neighborhood listings rely on subjective reviews instead of measurable proximity to transit, parks, arterial noise, and civic density.',
+      solution:
+        'Implemented a Next.js + Leaflet spatial scoring engine parsing live Overpass API nodes to compute Noise Risk, Air Quality proxies, and Event Density.',
+      highlights: [
+        'Live Overpass API spatial queries rendered on interactive Leaflet map layers.',
+        'Transparent multi-factor scoring decomposing arterial noise and density.',
+      ],
+      architecture: {
+        interface: 'Next.js + Interactive Leaflet Map & Score Breakdown',
+        logic: 'Custom Spatial Heuristic Engine (Noise, Air, Density)',
+        infrastructure: 'OpenStreetMap Overpass API + Vercel Hosting',
+      },
+      libraries: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Leaflet'],
+      liveUrl: 'https://area-vibe-ecru.vercel.app/',
+      repoUrl: 'https://github.com/VanshdeepSi/AreaVibe',
+      image: '/assets/projects/areavibe.png',
+      featured: false,
+      theme: { bg: '#0D1318', cardBg: '#141D24', accent: '#38BDF8', polarity: 'dark' },
+    },
+    {
+      id: 'prism-web',
+      index: '08',
+      title: 'Prism Web',
+      tagline: '60fps webcam hand-gesture WebGL fluid simulation.',
+      year: '2026',
+      category: 'Graphics & Interaction',
+      role: 'Graphics & Interaction Developer',
+      summary:
+        'Real-time browser experience where hand tracking via webcam drives a 60fps WebGL fluid simulation, dual-hand beam topology, and live-clipped video filters.',
+      challenge:
+        'Raw hand landmarks jitter frame-to-frame, breaking immersion when coupled directly to real-time fluid advection and live clipping masks.',
+      solution:
+        'Combined MediaPipe Vision hand tracking with temporal landmark smoothing, dual-hand beam geometry, and a custom 60fps WebGL Navier-Stokes solver.',
+      highlights: [
+        'Stabilized fingertip velocity vectors feeding real-time GPU fluid advection.',
+        'Real-time dual-hand beam topology with physics-driven particle emitters.',
+      ],
+      architecture: {
+        interface: 'Live Webcam Feed + Clipped Filter Windows + Canvas 2D',
+        logic: 'Landmark Stabilization + Velocity Extraction',
+        infrastructure: 'WebGL Fluid Solver @ 60fps',
+      },
+      libraries: ['JavaScript', 'Three.js', 'OpenCV'],
+      liveUrl: 'https://prism-web-xi.vercel.app/',
+      repoUrl: 'https://github.com/VanshdeepSi/prism-web',
+      image: '/assets/projects/prism-web.png',
+      featured: false,
+      theme: { bg: '#0A0B14', cardBg: '#121422', accent: '#A855F7', polarity: 'dark' },
+    },
+    {
+      id: 'routemind',
+      index: '09',
+      title: 'RouteMind',
+      tagline: 'XGBoost logistics delivery risk and delay predictor.',
+      year: '2026',
+      category: 'Applied Machine Learning',
+      role: 'ML & Full-Stack Developer',
+      summary:
+        'Predictive logistics platform estimating shipment failure probability and regional delay cost exposure prior to dispatch using engineered corridor features.',
+      challenge:
+        'Logistics teams spot regional bottlenecks only after SLA misses rather than scoring dispatch risk upfront.',
+      solution:
+        'Trained an XGBoost classifier on historical fulfillment routes with engineered regional delay patterns, paired with a Next.js risk visualization console.',
+      highlights: [
+        'Regional corridor feature engineering capturing route-level delay variance.',
+        'Interactive risk probability and estimated cost exposure console.',
+      ],
+      architecture: {
+        interface: 'Next.js Risk Scoring Console & Cost Estimator',
+        logic: 'XGBoost Classifier + Regional Feature Pipeline',
+        infrastructure: 'Python Inference Backend + Render Cloud',
+      },
+      libraries: ['Python', 'XGBoost', 'Scikit-Learn', 'Next.js', 'React'],
+      liveUrl: 'https://routemind-jnb7.onrender.com',
+      repoUrl: 'https://github.com/VanshdeepSi/RouteMind',
+      image: '/assets/projects/routemind.png',
+      featured: false,
+      theme: { bg: '#0A0E12', cardBg: '#11181F', accent: '#10B981', polarity: 'dark' },
+    },
   ] satisfies PortfolioProject[],
   skillsAndLibraries: [
     // Frontend & Motion (8)
@@ -273,7 +363,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'react',
       tier: 'core',
-      usedInProjectIds: ['thapar-elc', 'meridian', 'bhurakshak'],
+      usedInProjectIds: ['thapar-elc', 'meridian', 'bhurakshak', 'areavibe', 'routemind'],
     },
     {
       id: 'nextjs',
@@ -281,7 +371,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'nextjs',
       tier: 'core',
-      usedInProjectIds: ['car-planet', 'the-mentalist'],
+      usedInProjectIds: ['car-planet', 'the-mentalist', 'areavibe', 'routemind'],
     },
     {
       id: 'typescript',
@@ -289,7 +379,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'typescript',
       tier: 'core',
-      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'meridian', 'bhurakshak'],
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'meridian', 'bhurakshak', 'areavibe'],
     },
     {
       id: 'tailwind',
@@ -297,7 +387,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'tailwind',
       tier: 'daily',
-      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist'],
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'areavibe'],
     },
     {
       id: 'gsap',
@@ -313,7 +403,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'threejs',
       tier: 'core',
-      usedInProjectIds: ['meridian'],
+      usedInProjectIds: ['meridian', 'prism-web'],
     },
     {
       id: 'framer-motion',
@@ -346,7 +436,7 @@ export const PORTFOLIO_DATA = {
       category: 'Languages & Core',
       iconKey: 'python',
       tier: 'core',
-      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection'],
+      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection', 'routemind'],
     },
     {
       id: 'fastapi',
@@ -362,7 +452,7 @@ export const PORTFOLIO_DATA = {
       category: 'Languages & Core',
       iconKey: 'leaflet',
       tier: 'daily',
-      usedInProjectIds: ['bhurakshak'],
+      usedInProjectIds: ['bhurakshak', 'areavibe'],
     },
     {
       id: 'sql',
@@ -387,7 +477,7 @@ export const PORTFOLIO_DATA = {
       category: 'Applied AI',
       iconKey: 'sklearn',
       tier: 'daily',
-      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection'],
+      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection', 'routemind'],
     },
     {
       id: 'xgboost',
@@ -395,7 +485,7 @@ export const PORTFOLIO_DATA = {
       category: 'Applied AI',
       iconKey: 'xgboost',
       tier: 'core',
-      usedInProjectIds: ['bhurakshak'],
+      usedInProjectIds: ['bhurakshak', 'routemind'],
     },
     {
       id: 'opencv',
@@ -403,7 +493,7 @@ export const PORTFOLIO_DATA = {
       category: 'Applied AI',
       iconKey: 'opencv',
       tier: 'specialized',
-      usedInProjectIds: ['tata-steel-crack-detection'],
+      usedInProjectIds: ['tata-steel-crack-detection', 'prism-web'],
     },
     // Cloud & Infra (6)
     {
