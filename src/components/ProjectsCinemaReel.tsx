@@ -22,7 +22,7 @@ interface Props {
 const FEATURED_PROJECTS = PORTFOLIO_DATA.projects.filter((p) => p.featured);
 
 const ARCHIVE_MATTE_BG: Record<string, { bg: string; tagLight: boolean }> = {
-  'urja-2027': { bg: '#19140F', tagLight: false },
+  meridian: { bg: '#19140F', tagLight: false },
   'car-planet': { bg: '#14161A', tagLight: false },
   'thapar-elc': { bg: '#E6E2D8', tagLight: true },
   bhurakshak: { bg: '#0F1E1B', tagLight: false },

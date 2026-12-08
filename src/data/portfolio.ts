@@ -81,35 +81,34 @@ export const PORTFOLIO_DATA = {
   },
   projects: [
     {
-      id: 'urja-2027',
+      id: 'meridian',
       index: '01',
-      title: 'URJA 2027',
-      tagline: 'Four-era 3D sports festival platform and live hub.',
+      title: 'MERIDIAN',
+      tagline: 'Interactive 3D Web Showcase across four explorable valley chapters.',
       year: '2026',
-      category: 'Interactive Web & Edge',
+      category: 'Interactive 3D Web',
       role: 'Web & 3D Platform Developer',
       summary:
-        'Official web platform for TIET’s annual sports festival, built around four thematic chapters (Aadi, Virasat, Udaan, Vijay) with 3D visuals, live match predictions, and real-time leaderboards.',
+        'Interactive 3D WebGL exhibition built into a single valley spanning four thematic chapters (Origins, Grounds, Arena, Horizon) with scroll entry, guided auto-flight, and an interactive map.',
       challenge:
-        'Deliver an expressive React Three Fiber entrance and scroll-choreographed chapter transitions while keeping mobile frame rates smooth and live fixture updates fast.',
+        'Deliver an atmospheric 3D valley environment with reflective water, multi-chapter camera transitions, and live navigation controls while maintaining smooth WebGL frame rates.',
       solution:
-        'Built Hero-first WebGL staging with custom shaders, GSAP chapter transitions, and an OpenAPI-contracted backend on Cloudflare Workers + D1.',
+        'Built an interactive Three.js / WebGL showcase with real-time planar reflections, guided Auto-Flight camera choreography, Hide UI / Map modes, and edge delivery via Cloudflare Workers.',
       highlights: [
-        'Staged 3D Hero sprinter cloud and era transitions running smoothly at 60fps.',
-        'Live Hub powering match scorecards, predictions, leaderboards, and team rosters.',
-        'Shared OpenAPI 3.1 contract keeping Vite React web and Flutter mobile in sync.',
+        'Four 3D valley chapters: Origins, Grounds, Arena, and Horizon.',
+        'Scroll-driven entry, guided Auto-Flight tour, interactive Map view, and Hide UI mode.',
+        'Deployed globally on Cloudflare Workers (meridian.vanshdeepsb.workers.dev).',
       ],
       architecture: {
-        interface: 'React + Three.js / R3F Eras + GSAP Split-Dock Rail',
-        logic: 'OpenAPI 3.1 Contract + Type-Safe Route Handlers',
-        infrastructure: 'Cloudflare Workers Edge + Cloudflare D1 SQLite',
+        interface: 'WebGL 3D Scene + Chapter HUD & Guided Auto-Flight',
+        logic: 'Scroll & Camera Path Interpolation Across 04 Valley Chapters',
+        infrastructure: 'Vite Production Bundle + Cloudflare Workers Edge',
       },
       libraries: ['React', 'TypeScript', 'Three.js', 'GSAP', 'Vite', 'Cloudflare Workers'],
-      liveUrl: 'https://urja.vanshdeepsb.workers.dev/',
-      repoUrl: 'https://github.com/VanshdeepSi/URJA-V1',
-      image: '/assets/projects/urja-2027.png',
+      liveUrl: 'https://meridian.vanshdeepsb.workers.dev',
+      image: '/assets/projects/meridian.png',
       featured: true,
-      theme: { bg: '#130F0B', cardBg: '#130F0B', accent: '#D4A359', polarity: 'dark' },
+      theme: { bg: '#161310', cardBg: '#161310', accent: '#D4A359', polarity: 'dark' },
     },
     {
       id: 'car-planet',
@@ -167,6 +166,7 @@ export const PORTFOLIO_DATA = {
         infrastructure: 'Optimized Static Bundle + Playwright QA Suite',
       },
       libraries: ['JavaScript', 'Tailwind CSS', 'GSAP', 'Playwright', 'Vite'],
+      liveUrl: 'https://elc.mlsctiet.com',
       repoUrl: 'https://github.com/VanshdeepSi/thapar-elc',
       image: '/assets/projects/thapar-elc.png',
       featured: true,
@@ -331,7 +331,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'react',
       tier: 'core',
-      usedInProjectIds: ['urja-2027', 'car-planet', 'bhurakshak', 'areavibe', 'routemind'],
+      usedInProjectIds: ['meridian', 'car-planet', 'bhurakshak', 'areavibe', 'routemind'],
     },
     {
       id: 'nextjs',
@@ -347,7 +347,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'typescript',
       tier: 'core',
-      usedInProjectIds: ['urja-2027', 'car-planet', 'bhurakshak', 'areavibe'],
+      usedInProjectIds: ['meridian', 'car-planet', 'bhurakshak', 'areavibe'],
     },
     {
       id: 'tailwind',
@@ -363,7 +363,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'gsap',
       tier: 'core',
-      usedInProjectIds: ['urja-2027', 'thapar-elc'],
+      usedInProjectIds: ['meridian', 'thapar-elc'],
     },
     {
       id: 'threejs',
@@ -371,7 +371,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'threejs',
       tier: 'core',
-      usedInProjectIds: ['urja-2027', 'prism-web'],
+      usedInProjectIds: ['meridian', 'prism-web'],
     },
     {
       id: 'framer-motion',
@@ -387,7 +387,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'vite',
       tier: 'daily',
-      usedInProjectIds: ['urja-2027', 'thapar-elc'],
+      usedInProjectIds: ['meridian', 'thapar-elc'],
     },
     // Languages & Core (6)
     {
@@ -420,7 +420,7 @@ export const PORTFOLIO_DATA = {
       category: 'Languages & Core',
       iconKey: 'sql',
       tier: 'daily',
-      usedInProjectIds: ['car-planet', 'urja-2027'],
+      usedInProjectIds: ['car-planet'],
     },
     {
       id: 'nodejs',
@@ -428,7 +428,7 @@ export const PORTFOLIO_DATA = {
       category: 'Languages & Core',
       iconKey: 'nodejs',
       tier: 'daily',
-      usedInProjectIds: ['car-planet', 'urja-2027'],
+      usedInProjectIds: ['car-planet'],
     },
     {
       id: 'fastapi',
@@ -494,7 +494,7 @@ export const PORTFOLIO_DATA = {
       category: 'Infrastructure',
       iconKey: 'cloudflare',
       tier: 'specialized',
-      usedInProjectIds: ['urja-2027'],
+      usedInProjectIds: ['meridian'],
     },
     {
       id: 'git',
@@ -502,7 +502,7 @@ export const PORTFOLIO_DATA = {
       category: 'Infrastructure',
       iconKey: 'git',
       tier: 'daily',
-      usedInProjectIds: ['urja-2027', 'car-planet', 'bhurakshak', 'thapar-elc'],
+      usedInProjectIds: ['meridian', 'car-planet', 'bhurakshak', 'thapar-elc'],
     },
     {
       id: 'docker',
@@ -533,14 +533,14 @@ export const PORTFOLIO_DATA = {
         'Building a foundation across computer architecture, C++ data structures & algorithms, embedded systems, and applied machine learning.',
     },
     {
-      id: 'urja-build',
+      id: 'meridian-build',
       period: '2026',
       kind: 'FLAGSHIP',
-      title: 'Web & 3D Platform Developer',
-      organization: 'URJA 2027 — TIET Annual Sports Festival',
+      title: 'Web & 3D Showcase Developer',
+      organization: 'MERIDIAN — Interactive 3D Web Showcase',
       location: 'Patiala, IN',
       detail:
-        'Built React Three Fiber 3D chapters, GSAP transitions, live match predictions, and OpenAPI-contracted Cloudflare Worker + D1 flows.',
+        'Built an interactive Three.js / WebGL 3D showcase spanning four explorable valley chapters (Origins, Grounds, Arena, Horizon) deployed on Cloudflare Workers.',
     },
     {
       id: 'carplanet-eng',
