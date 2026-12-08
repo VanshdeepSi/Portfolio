@@ -188,6 +188,34 @@ export function TechIcon({ iconKey, className = 'w-4 h-4' }: { iconKey: string; 
           <path d="M7 8v8M9 7l6 4" />
         </svg>
       );
+    case 'turso':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={className}>
+          <polygon points="12,3 20,7.5 12,12 4,7.5" />
+          <path d="M4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5" />
+        </svg>
+      );
+    case 'whatsapp':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={className}>
+          <path d="M12 3a8.8 8.8 0 0 0-7.6 13.2L3 21l4.9-1.3A8.8 8.8 0 1 0 12 3Z" />
+          <path d="M9.5 9.5c.3 1.8 2.2 3.7 4 4l1.2-1.2 1.8.8v1.5c0 .7-.8 1.2-1.7 1.1a7.4 7.4 0 0 1-6.5-6.5c-.1-.9.4-1.7 1.1-1.7h1.5l.8 1.8-1.2 1.2Z" />
+        </svg>
+      );
+    case 'leaflet':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={className}>
+          <path d="M19 4C11.5 4 6 9 6 16.5c0 1.2.2 2.3.5 3.5 1.2.3 2.3.5 3.5.5C17.5 20.5 20 13 19 4Z" />
+          <path d="M6.5 19.5 15 10" />
+        </svg>
+      );
+    case 'lenis':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={className}>
+          <path d="M3 15c3.5 0 4.5-6 9-6s5.5 6 9 6" />
+          <circle cx="12" cy="9" r="1.5" fill="currentColor" />
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className={className}>

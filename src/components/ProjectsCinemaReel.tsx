@@ -22,14 +22,12 @@ interface Props {
 const FEATURED_PROJECTS = PORTFOLIO_DATA.projects.filter((p) => p.featured);
 
 const ARCHIVE_MATTE_BG: Record<string, { bg: string; tagLight: boolean }> = {
-  meridian: { bg: '#19140F', tagLight: false },
-  'car-planet': { bg: '#14161A', tagLight: false },
   'thapar-elc': { bg: '#E6E2D8', tagLight: true },
+  'car-planet': { bg: '#14161A', tagLight: false },
+  'the-mentalist': { bg: '#090D12', tagLight: false },
+  meridian: { bg: '#19140F', tagLight: false },
   bhurakshak: { bg: '#0F1E1B', tagLight: false },
   'tata-steel-crack-detection': { bg: '#171B22', tagLight: false },
-  areavibe: { bg: '#1D1B18', tagLight: false },
-  'prism-web': { bg: '#14121C', tagLight: false },
-  routemind: { bg: '#12191E', tagLight: false },
 };
 
 export function ProjectsCinemaReel({
@@ -132,7 +130,7 @@ export function ProjectsCinemaReel({
     onActiveThemeChange?.(activeTheme);
   }, [activeTheme, onActiveThemeChange]);
 
-  // Preload & Async-Decode All 8 Archive Images After Idle (Zero Main-Thread Decode Stutters)
+  // Preload & Async-Decode All Archive Images After Idle (Zero Main-Thread Decode Stutters)
   useEffect(() => {
     const decodeAll = () => {
       PORTFOLIO_DATA.projects.forEach((p) => {
@@ -588,8 +586,8 @@ export function ProjectsCinemaReel({
       <div
         id="selected-builds-stage"
         ref={pinSectionRef}
-        className="relative lg:h-dvh lg:flex lg:flex-col lg:justify-between overflow-hidden pt-[72px] md:pt-20 pb-5 bg-[#130F0B]"
-        style={{ color: fgPrimary }}
+        className="relative lg:h-dvh lg:flex lg:flex-col lg:justify-between overflow-hidden pt-[72px] md:pt-20 pb-5"
+        style={{ backgroundColor: FEATURED_PROJECTS[0]?.theme.bg ?? '#EFECE4', color: fgPrimary }}
       >
         {/* Dedicated Hardware-Accelerated Ambient Color Planes (Opacity Crossfade Only) */}
         {FEATURED_PROJECTS.map((proj, idx) => (
@@ -604,7 +602,7 @@ export function ProjectsCinemaReel({
           />
         ))}
 
-        {/* Clean Razor-Sharp Header (Just Selected Works + 01 / 05 tabular counter) */}
+        {/* Clean Razor-Sharp Header (Just Selected Works + 01 / 06 tabular counter) */}
         <div className="relative z-10 mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-24 shrink-0 pb-3 flex items-baseline justify-between gap-4">
           <h2 className="font-serif text-3xl sm:text-4xl tracking-[-0.02em]" style={{ color: fgPrimary }}>
             Selected Works
@@ -835,16 +833,17 @@ export function ProjectsCinemaReel({
         </div>
 
         {/* Bottom Scrubber Bar */}
-        <div className="relative z-10 hidden lg:flex mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-24 shrink-0 pt-3 items-center justify-between gap-6">
-          <div className="flex flex-wrap items-center gap-7 text-xs font-medium">
+        <div className="relative z-10 hidden lg:flex mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-24 shrink-0 pt-3 items-center justify-between gap-4">
+          <div className="flex flex-nowrap items-center gap-5 xl:gap-7 text-xs font-medium whitespace-nowrap">
             {FEATURED_PROJECTS.map((proj, idx) => {
               const active = idx === activeReelIdx;
+              const selectorLabel = proj.shortTitle ?? proj.title;
               return (
                 <button
                   key={proj.id}
                   type="button"
                   onClick={() => jumpToProjectIdx(idx)}
-                  className="relative inline-flex items-center gap-2 py-1 transition-opacity duration-200"
+                  className="relative inline-flex items-center gap-2 py-1 shrink-0 transition-opacity duration-200"
                   style={{
                     color: active ? fgPrimary : fgSecondary,
                     opacity: active ? 1 : 0.65,
@@ -856,7 +855,7 @@ export function ProjectsCinemaReel({
                       style={{ backgroundColor: activeTheme.accent }}
                     />
                   )}
-                  <span>{proj.title}</span>
+                  <span>{selectorLabel}</span>
                   {active && (
                     <span
                       aria-hidden="true"
@@ -870,7 +869,7 @@ export function ProjectsCinemaReel({
           </div>
 
           {/* Prev / Next Steppers + GPU-Synced Horizontal Track */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
             <button
               type="button"
               aria-label="Previous featured project"
@@ -892,7 +891,7 @@ export function ProjectsCinemaReel({
               aria-valuemax={100}
               aria-valuenow={Math.round((activeReelIdx / Math.max(1, FEATURED_PROJECTS.length - 1)) * 100)}
               tabIndex={0}
-              className="relative w-40 h-5 flex items-center cursor-ew-resize group"
+              className="relative w-28 xl:w-36 h-5 flex items-center cursor-ew-resize group"
             >
               <div
                 className="relative w-full h-[2px] rounded-full"
@@ -1093,13 +1092,13 @@ export function ProjectsCinemaReel({
                           style={{ backgroundColor: '#C83E2B' }}
                         />
                       )}
-                      <h4 className="font-display font-semibold text-[clamp(2rem,4.2vw,3.8rem)] leading-[1.08] tracking-[-0.03em] text-[#141312] overflow-visible">
+                      <h4 className="font-display font-semibold text-[clamp(1.85rem,3.3vw,3.05rem)] leading-[1.08] tracking-[-0.03em] text-[#141312] overflow-visible">
                         {project.title}
                       </h4>
                     </div>
 
                     {/* Right: Discipline & Stack Summary + Year */}
-                    <div className="archive-row-right flex items-baseline gap-5 text-sm text-[#5C5852] sm:text-right">
+                    <div className="archive-row-right flex items-baseline gap-5 text-sm text-[#5C5852] sm:text-right shrink-0 sm:whitespace-nowrap">
                       <span>
                         {project.role} · {project.libraries.slice(0, 3).join(' · ')}
                       </span>

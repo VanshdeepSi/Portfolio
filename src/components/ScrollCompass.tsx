@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { PORTFOLIO_DATA } from '../data/portfolio';
+
+const FEATURED_COUNT = String(PORTFOLIO_DATA.projects.filter((p) => p.featured).length).padStart(2, '0');
+const TOTAL_COUNT = String(PORTFOLIO_DATA.projects.length).padStart(2, '0');
 
 const CHAPTERS = [
   {
@@ -20,7 +24,7 @@ const CHAPTERS = [
   {
     idx: '03',
     label: 'Selected Works',
-    detail: '05 Featured Builds',
+    detail: `${FEATURED_COUNT} Featured Builds`,
     targetId: 'work',
     start: 0.29,
     end: 0.56,
@@ -28,7 +32,7 @@ const CHAPTERS = [
   {
     idx: '04',
     label: 'Selected Archive',
-    detail: '08 Shipped Systems',
+    detail: `${TOTAL_COUNT} Shipped Systems`,
     targetId: 'archive',
     start: 0.56,
     end: 0.72,

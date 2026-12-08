@@ -15,6 +15,7 @@ export interface PortfolioProject {
   id: string;
   index: string;
   title: string;
+  shortTitle?: string;
   tagline: string;
   year: string;
   category: string;
@@ -81,91 +82,30 @@ export const PORTFOLIO_DATA = {
   },
   projects: [
     {
-      id: 'meridian',
-      index: '01',
-      title: 'MERIDIAN',
-      tagline: 'Interactive 3D Web Showcase across four explorable valley chapters.',
-      year: '2026',
-      category: 'Interactive 3D Web',
-      role: 'Web & 3D Platform Developer',
-      summary:
-        'Interactive 3D WebGL exhibition built into a single valley spanning four thematic chapters (Origins, Grounds, Arena, Horizon) with scroll entry, guided auto-flight, and an interactive map.',
-      challenge:
-        'Deliver an atmospheric 3D valley environment with reflective water, multi-chapter camera transitions, and live navigation controls while maintaining smooth WebGL frame rates.',
-      solution:
-        'Built an interactive Three.js / WebGL showcase with real-time planar reflections, guided Auto-Flight camera choreography, Hide UI / Map modes, and edge delivery via Cloudflare Workers.',
-      highlights: [
-        'Four 3D valley chapters: Origins, Grounds, Arena, and Horizon.',
-        'Scroll-driven entry, guided Auto-Flight tour, interactive Map view, and Hide UI mode.',
-        'Deployed globally on Cloudflare Workers (meridian.vanshdeepsb.workers.dev).',
-      ],
-      architecture: {
-        interface: 'WebGL 3D Scene + Chapter HUD & Guided Auto-Flight',
-        logic: 'Scroll & Camera Path Interpolation Across 04 Valley Chapters',
-        infrastructure: 'Vite Production Bundle + Cloudflare Workers Edge',
-      },
-      libraries: ['React', 'TypeScript', 'Three.js', 'GSAP', 'Vite', 'Cloudflare Workers'],
-      liveUrl: 'https://meridian.vanshdeepsb.workers.dev',
-      image: '/assets/projects/meridian.png',
-      featured: true,
-      theme: { bg: '#161310', cardBg: '#161310', accent: '#D4A359', polarity: 'dark' },
-    },
-    {
-      id: 'car-planet',
-      index: '02',
-      title: 'Car Planet',
-      tagline: 'Full-stack automotive dealership platform & inventory system.',
-      year: '2026',
-      category: 'Full-Stack Product',
-      role: 'Full-Stack Developer',
-      summary:
-        'End-to-end commercial dealership platform live at carplanet.live, featuring real-time vehicle inventory, EMI estimation, Monday-blocked test-drive booking, WhatsApp dealer notifications, and an admin suite.',
-      challenge:
-        'Replace unstructured buyer inquiries with a fast commercial storefront enforcing showroom booking rules and private inventory management.',
-      solution:
-        'Built a Next.js 14 + TypeScript web platform backed by Supabase PostgreSQL, complete with automated WhatsApp buyer alerts, a gated admin panel, and an internal 9:16 vertical reel workflow.',
-      highlights: [
-        'Live custom-domain deployment (carplanet.live) with active dealer inventory.',
-        'Instant WhatsApp notifications triggered on test-drive bookings and buyer leads.',
-        'Role-gated admin suite including automated 9:16 vehicle reel preview generation.',
-      ],
-      architecture: {
-        interface: 'Next.js 14 App Router + Tailwind Inventory & EMI Tools',
-        logic: 'Booking Slot Rules + WhatsApp Alert Dispatch + Admin Auth',
-        infrastructure: 'Supabase PostgreSQL + Storage + Vercel',
-      },
-      libraries: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Supabase', 'PostgreSQL'],
-      liveUrl: 'https://carplanet.live',
-      repoUrl: 'https://github.com/VanshdeepSi/Car-Planet',
-      image: '/assets/projects/car-planet.png',
-      featured: true,
-      theme: { bg: '#101215', cardBg: '#101215', accent: '#E11D48', polarity: 'dark' },
-    },
-    {
       id: 'thapar-elc',
-      index: '03',
+      index: '01',
       title: 'ELC TIET',
-      tagline: 'Scroll-driven rocket progression & engineering studio showcase.',
+      tagline: 'Official homepage and institutional web portal for Thapar’s Experiential Learning Centre.',
       year: '2026',
-      category: 'Interactive Web',
-      role: 'Frontend Architect & Designer',
+      category: 'Institutional Web & Portal',
+      role: 'Full-Stack Web Architect',
       summary:
-        'Official homepage for the Experiential Learning Centre at TIET (established with the University of Waterloo), pairing scroll-driven rocket animations with a 60fps mathematical coordinate canvas.',
+        'Redesigned the official homepage and student/faculty portal for TIET’s Experiential Learning Centre, pairing responsive hardware-studio storytelling with edge delivery on Cloudflare Workers and Turso.',
       challenge:
-        'Present three hands-on maker studios, 240-seat engineering labs, and faculty leadership with clean industrial clarity instead of a generic university portal.',
+        'The previous site broke across mobile viewports, suffered from scroll jank and heavy unoptimized assets, and lacked structured student/faculty project workflows and social/search metadata.',
       solution:
-        'Designed an academic-industrial layout over a pointer-damped 60fps coordinate canvas, responsive mobile layouts, and an automated Playwright verification suite.',
+        'Rebuilt the homepage and multi-route portal in React and TypeScript over Cloudflare Workers and Turso, smoothed canvas and scroll choreography with GSAP, preloaded fonts, added responsive imagery and Open Graph/canonical tags, and locked regressions with Playwright checks.',
       highlights: [
-        'Scroll-driven rocket progression synced smoothly to page depth.',
-        '60fps mathematical coordinate canvas with pointer inertia damping.',
-        'Verified across desktop and mobile viewports via Playwright test scripts.',
+        'Redesigned the official homepage and student/faculty portal across three campus maker studios.',
+        'Fixed mobile layout breaks across routes and smoothed scroll and interactive canvas performance.',
+        'Shipped responsive imagery, preloaded fonts, Open Graph/canonical SEO metadata, and Playwright accessibility checks.',
       ],
       architecture: {
-        interface: 'Scroll-Driven Engineering Showcase + Responsive Grid',
-        logic: '60fps Canvas Coordinate Field + Pointer Damping Loop',
-        infrastructure: 'Optimized Static Bundle + Playwright QA Suite',
+        interface: 'React + TypeScript Multi-Route Portal + Interactive Canvas',
+        logic: 'GSAP Scroll Choreography + Playwright Accessibility Suite',
+        infrastructure: 'Cloudflare Workers Edge + Turso SQLite + Tailwind CSS',
       },
-      libraries: ['JavaScript', 'Tailwind CSS', 'GSAP', 'Playwright', 'Vite'],
+      libraries: ['React', 'TypeScript', 'Cloudflare Workers', 'Turso', 'Tailwind CSS', 'GSAP'],
       liveUrl: 'https://elc.mlsctiet.com',
       repoUrl: 'https://github.com/VanshdeepSi/thapar-elc',
       image: '/assets/projects/thapar-elc.png',
@@ -173,30 +113,122 @@ export const PORTFOLIO_DATA = {
       theme: { bg: '#EFECE4', cardBg: '#F9F7F1', accent: '#1D4ED8', polarity: 'light' },
     },
     {
-      id: 'bhurakshak',
+      id: 'car-planet',
+      index: '02',
+      title: 'Car Planet',
+      tagline: 'Commercial automotive dealership platform, lead funnels, and custom inventory CMS.',
+      year: '2026',
+      category: 'Full-Stack Product',
+      role: 'Full-Stack Developer',
+      summary:
+        'Live commercial dealership storefront at carplanet.live covering vehicle inventory, detail pages, EMI calculators, insurance, and inquiries, paired with a passcode-protected admin CMS and automated WhatsApp dealer alerts.',
+      challenge:
+        'Replace scattered buyer chats and manual photo updates with a fast commercial storefront enforcing showroom test-drive rules, direct lead capture, and clean media management.',
+      solution:
+        'Built a Next.js + TypeScript web application backed by Supabase PostgreSQL and Storage, wiring test-drive booking and sell-your-car forms to instant WhatsApp alerts plus an admin CMS with photo uploads and automatic asset cleanup.',
+      highlights: [
+        'Live dealership platform covering inventory, vehicle detail pages, EMI calculators, insurance, and inquiries.',
+        'Test-drive booking and sell-your-car lead forms wired to Supabase PostgreSQL with instant WhatsApp dealer alerts.',
+        'Passcode-protected admin panel with Supabase Storage photo uploads and automatic orphan-asset cleanup.',
+      ],
+      architecture: {
+        interface: 'Next.js Storefront + Inventory, Detail Pages & EMI Calculators',
+        logic: 'Booking & Sell-Car Lead Funnels + WhatsApp API Alert Dispatch',
+        infrastructure: 'Supabase PostgreSQL + Storage Cleanup + Tailwind CSS + GSAP',
+      },
+      libraries: ['Next.js', 'TypeScript', 'Tailwind CSS', 'GSAP', 'Supabase', 'WhatsApp API'],
+      liveUrl: 'https://carplanet.live',
+      repoUrl: 'https://github.com/VanshdeepSi/Car-Planet',
+      image: '/assets/projects/car-planet.png',
+      featured: true,
+      theme: { bg: '#101215', cardBg: '#101215', accent: '#E11D48', polarity: 'dark' },
+    },
+    {
+      id: 'the-mentalist',
+      index: '03',
+      title: 'The Mentalist: Digital Deception',
+      shortTitle: 'The Mentalist',
+      tagline: 'Interactive event microsite and live participant terminal built for GENE at Saturnalia’51.',
+      year: '2026',
+      category: 'Event Microsite & Portal',
+      role: 'Full-Stack & Motion Developer',
+      summary:
+        'Investigative event landing experience and live participant terminal built for GENE Society at Saturnalia’51, pairing staged GSAP and Framer Motion choreography with JWT-cookie protected handler announcement controls.',
+      challenge:
+        'Keep dozens of investigative squads synchronized across live competition rounds while maintaining predictable client state, fast mobile load times, and strict organizer access separation.',
+      solution:
+        'Engineered a Next.js + TypeScript microsite with custom GSAP and Framer Motion sequences, JWT-cookie protected organizer announcement endpoints, predictable terminal state handling, and social share SEO metadata.',
+      highlights: [
+        'Event landing experience and live participant terminal built for GENE at Saturnalia’51.',
+        'Custom motion choreography paired with JWT-cookie protected organizer announcement controls.',
+        'Predictable round state handling and social share Open Graph SEO metadata.',
+      ],
+      architecture: {
+        interface: 'Next.js Landing Stage + Live Participant Investigation Terminal',
+        logic: 'JWT-Cookie Handler Auth + Predictable Client State Sync',
+        infrastructure: 'Vercel Edge Delivery + GSAP & Framer Motion',
+      },
+      libraries: ['Next.js', 'TypeScript', 'Tailwind CSS', 'GSAP', 'Framer Motion'],
+      liveUrl: 'https://gene-delta.vercel.app/',
+      image: '/assets/projects/the-mentalist.png',
+      featured: true,
+      theme: { bg: '#090D12', cardBg: '#0E141C', accent: '#38BDF8', polarity: 'dark' },
+    },
+    {
+      id: 'meridian',
       index: '04',
+      title: 'MERIDIAN',
+      tagline: 'Interactive 3D live sports hub, tournament bracket builder, and real-time stadium scoreboard.',
+      year: '2026',
+      category: 'Interactive 3D Web & Live Proxy',
+      role: '3D Web & Edge Engineer',
+      summary:
+        'Four-zone scroll-driven 3D sports platform powered by a Cloudflare Worker live sports proxy, syncing Football, Cricket, and Basketball scores onto 3D stadium LED ribbons alongside a URL-encoded bracket builder and rules atlas.',
+      challenge:
+        'Combine continuous Three.js camera flights and LED texture updates with real live sports feeds, zero-backend shareable brackets, and clean frameless editorial controls.',
+      solution:
+        'Paired Three.js and Lenis scroll choreography with a Cloudflare Worker live sports proxy, built a URL-encoded tournament bracket builder with PNG export, added an interactive rules and field-dimensions atlas, and designed matchday pick cards without boxed clutter.',
+      highlights: [
+        '4-zone scroll-driven 3D valley and stadium synced via a Cloudflare Worker live sports proxy.',
+        'Real Football, Cricket, and Basketball scores rendered live on 3D stadium LED ribbons.',
+        'Shareable URL-encoded tournament bracket builder with PNG export, interactive rules atlas, and matchday pick cards.',
+      ],
+      architecture: {
+        interface: 'Three.js 4-Zone Valley + Frameless Editorial HUD & Rules Atlas',
+        logic: 'Lenis Scroll Choreography + URL-Encoded Bracket Builder & PNG Export',
+        infrastructure: 'Cloudflare Workers Live Sports Proxy + React + TypeScript',
+      },
+      libraries: ['React', 'TypeScript', 'Three.js', 'Cloudflare Workers', 'Lenis'],
+      liveUrl: 'https://meridian.vanshdeepsb.workers.dev',
+      image: '/assets/projects/meridian.png',
+      featured: true,
+      theme: { bg: '#161310', cardBg: '#161310', accent: '#D4A359', polarity: 'dark' },
+    },
+    {
+      id: 'bhurakshak',
+      index: '05',
       title: 'BhuRakshak',
-      tagline: 'Autonomous landslide early-warning & telemetry platform.',
+      tagline: 'Multi-view landslide early-warning dashboard combining live telemetry, district alerts, and ML risk scoring.',
       year: '2026',
       category: 'Applied ML & Telemetry',
       role: 'ML & Systems Architect',
       summary:
-        'Smart India Hackathon 2026 geotechnical early-warning system combining hill-slope sensor streams and gridded rainfall radar with calibrated XGBoost risk inference and evacuation alerting.',
+        'Multi-view geotechnical early-warning dashboard combining live hill-slope sensor telemetry, gridded rainfall radar, district evacuation alerts, and calibrated XGBoost risk scoring.',
       challenge:
-        'Conventional hazard maps update only every few years and miss acute rainfall-induced slope failures, where missed alerts carry severe human cost.',
+        'Static regional hazard maps lag months behind acute monsoon rainfall triggers, leaving steep hilly corridors without live slope-level scoring or actionable district alerts.',
       solution:
-        'Built a FastAPI inference engine running calibrated XGBoost over 14 geotechnical vectors (pore pressure, slope tilt, soil moisture, rainfall radar) with automated webhook and email alert relays.',
+        'Paired a React + TypeScript + Leaflet operational command dashboard with a FastAPI service running calibrated XGBoost inference across slope tilt, pore pressure, moisture, and rainfall vectors.',
       highlights: [
-        'Sub-120ms inference latency with 87.8% recall, 86.4% F1, and 0.923 ROC-AUC.',
-        '60-feature Northeast India dataset fusing Copernicus DEM, CHIRPS, IMERG, SMAP, and Sentinel-2.',
-        'Automated multi-tier evacuation webhook, email alert dispatch, and endpoint checks.',
+        'Sub-120ms FastAPI + XGBoost risk scoring achieving 87.8% recall, 86.4% F1, and 0.923 ROC-AUC.',
+        'Interactive Leaflet risk mapping, multi-view district telemetry, and automated webhook/email evacuation alerts.',
+        '60-feature Northeast India training dataset fusing Copernicus DEM, CHIRPS, IMERG, SMAP, and Sentinel-2.',
       ],
       architecture: {
-        interface: 'React Command Map + Live Risk & Evacuation Telemetry',
+        interface: 'React + Leaflet Multi-View Telemetry & District Alert Map',
         logic: 'Calibrated XGBoost (τ* = 0.470) + NumPy Feature Pipeline',
-        infrastructure: 'FastAPI Cloud Service + Webhook & Email Relay',
+        infrastructure: 'FastAPI Cloud Inference Service + Automated Alert Relays',
       },
-      libraries: ['Python', 'FastAPI', 'XGBoost', 'Scikit-Learn', 'React', 'TypeScript'],
+      libraries: ['React', 'TypeScript', 'Leaflet', 'FastAPI', 'XGBoost'],
       liveUrl: 'https://bhurakshak.vercel.app',
       repoUrl: 'https://github.com/VanshdeepSi/bhurakshak',
       image: '/assets/projects/bhurakshak.png',
@@ -205,122 +237,32 @@ export const PORTFOLIO_DATA = {
     },
     {
       id: 'tata-steel-crack-detection',
-      index: '05',
+      index: '06',
       title: 'Tata Steel Quality AI',
-      tagline: 'Industrial steel surface crack detection with Grad-CAM.',
+      tagline: 'Industrial surface crack-detection computer vision pipeline for steel quality inspection.',
       year: '2026',
       category: 'Computer Vision',
       role: 'Computer Vision Engineer',
       summary:
-        'Automated surface defect inspection system trained on the 1,800-image NEU-CLS hot-rolled steel benchmark for zero-miss crazing/crack detection and spatial Grad-CAM explainability.',
+        'Industrial surface crack-detection pipeline trained on the 1,800-image NEU-CLS hot-rolled steel benchmark for high-recall defect screening and Grad-CAM fissure localization.',
       challenge:
-        'Conveyor steel inspection demands sub-20ms per-frame inference alongside zero missed surface micro-cracks across six visually similar metallurgical classes.',
+        'Conveyor steel inspection demands sub-20ms inference alongside near-zero missed surface cracks across six visually close metallurgical defect classes.',
       solution:
-        'Audited datasets with SHA-256 deduplication, applied CLAHE contrast normalization, benchmarked a 617K-parameter Scratch CNN against cost-sensitive ResNet-18, and surfaced Grad-CAM heatmaps.',
+        'Cleaned the dataset via SHA-256 deduplication, applied CLAHE contrast normalization, benchmarked a 617K-parameter custom CNN against cost-sensitive ResNet-18, and surfaced spatial Grad-CAM overlays.',
       highlights: [
-        'ResNet-18 achieved 99.0% 6-class accuracy and 100% binary crack recall.',
-        'Custom 617K-parameter Scratch CNN achieved 95.2% accuracy at 17.9ms CPU latency.',
-        'Grad-CAM saliency maps verifying model attention on physical fissures.',
+        'ResNet-18 reached 99.0% 6-class accuracy and 100% binary crack recall on held-out test splits.',
+        'Custom 617K-parameter Scratch CNN reached 95.2% accuracy at 17.9ms CPU latency per frame.',
+        'Grad-CAM saliency verification confirming attention aligns with physical surface fissures.',
       ],
       architecture: {
-        interface: 'Grad-CAM Saliency Viewer + Evaluation Benchmark Suite',
-        logic: 'CLAHE Contrast Normalization + ResNet-18 & Scratch CNN',
-        infrastructure: 'PyTorch + OpenCV + Deduplicated NEU-CLS Pipeline',
+        interface: 'Grad-CAM Saliency Inspector + Class-Wise Evaluation Report',
+        logic: 'CLAHE Preprocessing + Cost-Sensitive ResNet-18 & 617K CNN',
+        infrastructure: 'Python + PyTorch + OpenCV + SHA-256 Deduplicated Dataset',
       },
-      libraries: ['Python', 'PyTorch', 'OpenCV', 'Scikit-Learn'],
+      libraries: ['Python', 'Computer Vision', 'Machine Learning', 'PyTorch', 'OpenCV'],
       image: '/assets/projects/tata-steel-crack.png',
       featured: true,
       theme: { bg: '#111317', cardBg: '#111317', accent: '#F59E0B', polarity: 'dark' },
-    },
-    {
-      id: 'areavibe',
-      index: '06',
-      title: 'AreaVibe',
-      tagline: 'Real-time Delhi NCR neighborhood livability analyzer.',
-      year: '2026',
-      category: 'Geospatial Web',
-      role: 'Full-Stack & Geospatial Developer',
-      summary:
-        'Spatial web application scoring livability across Delhi NCR neighborhoods by querying live OpenStreetMap geometry through the Overpass API.',
-      challenge:
-        'Neighborhood listings rely on subjective reviews instead of measurable proximity to transit, parks, arterial noise, and civic density.',
-      solution:
-        'Implemented a Next.js + Leaflet spatial scoring engine parsing live Overpass API nodes to compute Noise Risk, Air Quality proxies, and Event Density.',
-      highlights: [
-        'Live Overpass API spatial queries rendered on interactive Leaflet map layers.',
-        'Transparent multi-factor scoring decomposing arterial noise and density.',
-      ],
-      architecture: {
-        interface: 'Next.js + Interactive Leaflet Map & Score Breakdown',
-        logic: 'Custom Spatial Heuristic Engine (Noise, Air, Density)',
-        infrastructure: 'OpenStreetMap Overpass API + Vercel Hosting',
-      },
-      libraries: ['Next.js', 'React', 'TypeScript', 'Tailwind CSS'],
-      liveUrl: 'https://area-vibe-ecru.vercel.app/',
-      repoUrl: 'https://github.com/VanshdeepSi/AreaVibe',
-      image: '/assets/projects/areavibe.png',
-      featured: false,
-      theme: { bg: '#0D1318', cardBg: '#141D24', accent: '#38BDF8', polarity: 'dark' },
-    },
-    {
-      id: 'prism-web',
-      index: '07',
-      title: 'Prism Web',
-      tagline: '60fps webcam hand-gesture WebGL fluid simulation.',
-      year: '2026',
-      category: 'Graphics & Interaction',
-      role: 'Graphics & Interaction Developer',
-      summary:
-        'Real-time browser experience where hand tracking via webcam drives a 60fps WebGL fluid simulation, dual-hand beam topology, and dynamically clipped video filters.',
-      challenge:
-        'Raw hand landmarks jitter frame-to-frame, breaking immersion when coupled directly to real-time fluid advection and dynamic clipping masks.',
-      solution:
-        'Combined MediaPipe Vision hand tracking with temporal landmark smoothing, dual-hand beam geometry, and a custom 60fps WebGL Navier-Stokes solver.',
-      highlights: [
-        'Stabilized fingertip velocity vectors feeding real-time GPU fluid advection.',
-        'Dynamic dual-hand beam topology with physics-driven particle emitters.',
-      ],
-      architecture: {
-        interface: 'Live Webcam Feed + Clipped Filter Windows + Canvas 2D',
-        logic: 'Landmark Stabilization + Velocity Extraction',
-        infrastructure: 'WebGL Fluid Solver @ 60fps',
-      },
-      libraries: ['JavaScript', 'Three.js', 'OpenCV'],
-      liveUrl: 'https://prism-web-xi.vercel.app/',
-      repoUrl: 'https://github.com/VanshdeepSi/prism-web',
-      image: '/assets/projects/prism-web.png',
-      featured: false,
-      theme: { bg: '#0A0B14', cardBg: '#121422', accent: '#A855F7', polarity: 'dark' },
-    },
-    {
-      id: 'routemind',
-      index: '08',
-      title: 'RouteMind',
-      tagline: 'XGBoost logistics delivery risk and delay predictor.',
-      year: '2026',
-      category: 'Applied Machine Learning',
-      role: 'ML & Full-Stack Developer',
-      summary:
-        'Predictive logistics platform estimating shipment failure probability and regional delay cost exposure prior to dispatch using engineered corridor features.',
-      challenge:
-        'Logistics teams spot regional bottlenecks only after SLA misses rather than scoring dispatch risk upfront.',
-      solution:
-        'Trained an XGBoost classifier on historical fulfillment routes with engineered regional delay patterns, paired with a Next.js risk visualization console.',
-      highlights: [
-        'Regional corridor feature engineering capturing route-level delay variance.',
-        'Interactive risk probability and estimated cost exposure console.',
-      ],
-      architecture: {
-        interface: 'Next.js Risk Scoring Console & Cost Estimator',
-        logic: 'XGBoost Classifier + Regional Feature Pipeline',
-        infrastructure: 'Python Inference Backend + Render Cloud',
-      },
-      libraries: ['Python', 'XGBoost', 'Scikit-Learn', 'Next.js', 'React'],
-      liveUrl: 'https://routemind-jnb7.onrender.com',
-      repoUrl: 'https://github.com/VanshdeepSi/RouteMind',
-      image: '/assets/projects/routemind.png',
-      featured: false,
-      theme: { bg: '#0A0E12', cardBg: '#11181F', accent: '#10B981', polarity: 'dark' },
     },
   ] satisfies PortfolioProject[],
   skillsAndLibraries: [
@@ -331,7 +273,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'react',
       tier: 'core',
-      usedInProjectIds: ['meridian', 'car-planet', 'bhurakshak', 'areavibe', 'routemind'],
+      usedInProjectIds: ['thapar-elc', 'meridian', 'bhurakshak'],
     },
     {
       id: 'nextjs',
@@ -339,7 +281,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'nextjs',
       tier: 'core',
-      usedInProjectIds: ['car-planet', 'areavibe', 'routemind'],
+      usedInProjectIds: ['car-planet', 'the-mentalist'],
     },
     {
       id: 'typescript',
@@ -347,7 +289,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'typescript',
       tier: 'core',
-      usedInProjectIds: ['meridian', 'car-planet', 'bhurakshak', 'areavibe'],
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'meridian', 'bhurakshak'],
     },
     {
       id: 'tailwind',
@@ -355,7 +297,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'tailwind',
       tier: 'daily',
-      usedInProjectIds: ['car-planet', 'thapar-elc', 'areavibe'],
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist'],
     },
     {
       id: 'gsap',
@@ -363,7 +305,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'gsap',
       tier: 'core',
-      usedInProjectIds: ['meridian', 'thapar-elc'],
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist'],
     },
     {
       id: 'threejs',
@@ -371,7 +313,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'threejs',
       tier: 'core',
-      usedInProjectIds: ['meridian', 'prism-web'],
+      usedInProjectIds: ['meridian'],
     },
     {
       id: 'framer-motion',
@@ -379,17 +321,17 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'framer',
       tier: 'daily',
-      usedInProjectIds: ['car-planet', 'areavibe'],
+      usedInProjectIds: ['the-mentalist'],
     },
     {
-      id: 'vite',
-      name: 'Vite',
+      id: 'lenis',
+      name: 'Lenis',
       category: 'Frontend & Motion',
-      iconKey: 'vite',
+      iconKey: 'lenis',
       tier: 'daily',
-      usedInProjectIds: ['meridian', 'thapar-elc'],
+      usedInProjectIds: ['meridian'],
     },
-    // Languages & Core (6)
+    // Languages & Core (5)
     {
       id: 'cpp',
       name: 'C++',
@@ -404,31 +346,7 @@ export const PORTFOLIO_DATA = {
       category: 'Languages & Core',
       iconKey: 'python',
       tier: 'core',
-      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection', 'routemind'],
-    },
-    {
-      id: 'javascript',
-      name: 'JavaScript',
-      category: 'Languages & Core',
-      iconKey: 'javascript',
-      tier: 'daily',
-      usedInProjectIds: ['thapar-elc', 'prism-web'],
-    },
-    {
-      id: 'sql',
-      name: 'SQL',
-      category: 'Languages & Core',
-      iconKey: 'sql',
-      tier: 'daily',
-      usedInProjectIds: ['car-planet'],
-    },
-    {
-      id: 'nodejs',
-      name: 'Node.js',
-      category: 'Languages & Core',
-      iconKey: 'nodejs',
-      tier: 'daily',
-      usedInProjectIds: ['car-planet'],
+      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection'],
     },
     {
       id: 'fastapi',
@@ -437,6 +355,22 @@ export const PORTFOLIO_DATA = {
       iconKey: 'fastapi',
       tier: 'specialized',
       usedInProjectIds: ['bhurakshak'],
+    },
+    {
+      id: 'leaflet',
+      name: 'Leaflet',
+      category: 'Languages & Core',
+      iconKey: 'leaflet',
+      tier: 'daily',
+      usedInProjectIds: ['bhurakshak'],
+    },
+    {
+      id: 'sql',
+      name: 'SQL',
+      category: 'Languages & Core',
+      iconKey: 'sql',
+      tier: 'daily',
+      usedInProjectIds: ['thapar-elc', 'car-planet'],
     },
     // AI & Applied ML (4)
     {
@@ -453,7 +387,7 @@ export const PORTFOLIO_DATA = {
       category: 'Applied AI',
       iconKey: 'sklearn',
       tier: 'daily',
-      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection', 'routemind'],
+      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection'],
     },
     {
       id: 'xgboost',
@@ -461,7 +395,7 @@ export const PORTFOLIO_DATA = {
       category: 'Applied AI',
       iconKey: 'xgboost',
       tier: 'core',
-      usedInProjectIds: ['bhurakshak', 'routemind'],
+      usedInProjectIds: ['bhurakshak'],
     },
     {
       id: 'opencv',
@@ -469,16 +403,24 @@ export const PORTFOLIO_DATA = {
       category: 'Applied AI',
       iconKey: 'opencv',
       tier: 'specialized',
-      usedInProjectIds: ['tata-steel-crack-detection', 'prism-web'],
+      usedInProjectIds: ['tata-steel-crack-detection'],
     },
     // Cloud & Infra (6)
     {
-      id: 'postgresql',
-      name: 'PostgreSQL',
+      id: 'cloudflare',
+      name: 'Cloudflare Workers',
       category: 'Infrastructure',
-      iconKey: 'postgres',
+      iconKey: 'cloudflare',
+      tier: 'core',
+      usedInProjectIds: ['thapar-elc', 'meridian'],
+    },
+    {
+      id: 'turso',
+      name: 'Turso',
+      category: 'Infrastructure',
+      iconKey: 'turso',
       tier: 'daily',
-      usedInProjectIds: ['car-planet'],
+      usedInProjectIds: ['thapar-elc'],
     },
     {
       id: 'supabase',
@@ -489,28 +431,12 @@ export const PORTFOLIO_DATA = {
       usedInProjectIds: ['car-planet'],
     },
     {
-      id: 'cloudflare',
-      name: 'Cloudflare Workers',
+      id: 'whatsapp',
+      name: 'WhatsApp API',
       category: 'Infrastructure',
-      iconKey: 'cloudflare',
+      iconKey: 'whatsapp',
       tier: 'specialized',
-      usedInProjectIds: ['meridian'],
-    },
-    {
-      id: 'git',
-      name: 'Git',
-      category: 'Infrastructure',
-      iconKey: 'git',
-      tier: 'daily',
-      usedInProjectIds: ['meridian', 'car-planet', 'bhurakshak', 'thapar-elc'],
-    },
-    {
-      id: 'docker',
-      name: 'Docker',
-      category: 'Infrastructure',
-      iconKey: 'docker',
-      tier: 'specialized',
-      usedInProjectIds: ['bhurakshak', 'routemind'],
+      usedInProjectIds: ['car-planet'],
     },
     {
       id: 'playwright',
@@ -518,7 +444,15 @@ export const PORTFOLIO_DATA = {
       category: 'Infrastructure',
       iconKey: 'playwright',
       tier: 'daily',
-      usedInProjectIds: ['thapar-elc', 'car-planet'],
+      usedInProjectIds: ['thapar-elc'],
+    },
+    {
+      id: 'git',
+      name: 'Git',
+      category: 'Infrastructure',
+      iconKey: 'git',
+      tier: 'daily',
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'meridian', 'bhurakshak'],
     },
   ] satisfies SkillLibraryItem[],
   journey: [
@@ -536,11 +470,11 @@ export const PORTFOLIO_DATA = {
       id: 'meridian-build',
       period: '2026',
       kind: 'FLAGSHIP',
-      title: 'Web & 3D Showcase Developer',
-      organization: 'MERIDIAN — Interactive 3D Web Showcase',
+      title: '3D Web & Edge Developer',
+      organization: 'MERIDIAN — 3D Live Sports Hub',
       location: 'Patiala, IN',
       detail:
-        'Built an interactive Three.js / WebGL 3D showcase spanning four explorable valley chapters (Origins, Grounds, Arena, Horizon) deployed on Cloudflare Workers.',
+        'Built a 4-zone scroll-driven Three.js sports platform powered by a Cloudflare Worker live sports proxy, URL-encoded bracket builder, and rules atlas.',
     },
     {
       id: 'carplanet-eng',
@@ -550,7 +484,7 @@ export const PORTFOLIO_DATA = {
       organization: 'Car Planet',
       location: 'New Delhi, IN',
       detail:
-        'Engineered the production dealership storefront (Next.js + Supabase PostgreSQL), live booking logic, WhatsApp alerts, and admin inventory tools.',
+        'Engineered the production dealership platform (Next.js + Supabase PostgreSQL), EMI tools, test-drive and sell-car funnels, WhatsApp alerts, and custom inventory CMS.',
     },
     {
       id: 'project-seal',
