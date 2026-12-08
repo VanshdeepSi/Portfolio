@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { PORTFOLIO_DATA } from '../data/portfolio';
 import { SlotRollText } from './SlotRollText';
@@ -10,7 +10,16 @@ interface Props {
 
 export function TheaterFooter({ onReplayIntro, onBackToTop }: Props) {
   const [copied, setCopied] = useState(false);
+  const [isTouch, setIsTouch] = useState(false);
   const spotlightRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(pointer: coarse)');
+    setIsTouch(mq.matches);
+    const onChange = () => setIsTouch(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const handleCopyEmail = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -72,7 +81,7 @@ export function TheaterFooter({ onReplayIntro, onBackToTop }: Props) {
                   : 'text-[#A6A198] hover:text-[#F4F0E8]'
               }`}
             >
-              {copied ? 'Copied ✓' : 'Click to copy'}
+              {copied ? 'Copied ✓' : isTouch ? 'Tap to copy' : 'Click to copy'}
             </button>
           </div>
         </div>

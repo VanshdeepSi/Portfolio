@@ -21,6 +21,7 @@ const TRACKED_IDS = ['hero-stage', 'thesis', 'work', 'archive', 'stack', 'journe
 
 export function App() {
   const grainOverlayRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   const lenisRef = useRef<Lenis | null>(null);
   const velocityRef = useRef(0);
 
@@ -59,18 +60,25 @@ export function App() {
     []
   );
 
-  // Unified Single-Clock Architecture: GSAP Ticker Drives Lenis + Zero-Allocation Telemetry Broadcast
+  // Unified Scroll Architecture: Lenis for Desktop Pointer, Native 120Hz Momentum on Touch Mobile
   useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.5,
-    });
+    const isCoarseTouch =
+      window.matchMedia('(pointer: coarse)').matches ||
+      ('ontouchstart' in window && window.innerWidth < 1024);
+
+    const lenis = isCoarseTouch
+      ? null
+      : new Lenis({
+          duration: 1.15,
+          easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+          smoothWheel: true,
+          wheelMultiplier: 0.95,
+        });
     lenisRef.current = lenis;
 
     let settleTimer = 0;
+    let lastScrollY = window.scrollY;
+    let lastScrollT = performance.now();
 
     const updateNavAndBroadcast = (vel: number) => {
       const y = window.scrollY;
@@ -105,6 +113,15 @@ export function App() {
         if (mr.top <= topProbeY && mr.bottom >= topProbeY) topCurrent = 'hero-stage';
       }
 
+      // Detect dark Studio Pass card under the floating nav bar (especially on mobile)
+      const passCardEl = document.getElementById('studio-pass-card');
+      if (passCardEl && window.innerWidth < 1024) {
+        const pr = passCardEl.getBoundingClientRect();
+        if (pr.top <= topProbeY + 12 && pr.bottom >= topProbeY - 8) {
+          topCurrent = 'studio-pass-dark';
+        }
+      }
+
       const contactEl = document.getElementById('contact');
       if (contactEl && contactEl.getBoundingClientRect().top <= topProbeY) {
         topCurrent = 'contact';
@@ -124,51 +141,86 @@ export function App() {
       }
     };
 
-    lenis.on('scroll', (e: { velocity: number }) => {
-      ScrollTrigger.update();
-      const v = e.velocity || 0;
-      velocityRef.current = v;
-      updateNavAndBroadcast(v);
-      window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(() => {
-        velocityRef.current = 0;
-      }, 90);
-    });
+    if (lenis) {
+      lenis.on('scroll', (e: { velocity: number }) => {
+        ScrollTrigger.update();
+        const v = e.velocity || 0;
+        velocityRef.current = v;
+        updateNavAndBroadcast(v);
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          velocityRef.current = 0;
+        }, 90);
+      });
+    }
 
     const onNativeScroll = () => {
+      if (!lenis) {
+        const now = performance.now();
+        const dt = Math.max(8, now - lastScrollT);
+        const dy = window.scrollY - lastScrollY;
+        lastScrollY = window.scrollY;
+        lastScrollT = now;
+        velocityRef.current = (dy / dt) * 16;
+        ScrollTrigger.update();
+        window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          velocityRef.current = 0;
+        }, 90);
+      }
       updateNavAndBroadcast(velocityRef.current);
     };
     window.addEventListener('scroll', onNativeScroll, { passive: true });
 
     const tickerCb = (time: number) => {
-      lenis.raf(time * 1000);
+      lenis?.raf(time * 1000);
     };
-    gsap.ticker.add(tickerCb);
-    gsap.ticker.lagSmoothing(0);
+    if (lenis) {
+      gsap.ticker.add(tickerCb);
+      gsap.ticker.lagSmoothing(0);
+    }
 
-    const onResize = () => {
+    const refreshLayout = () => {
       ScrollTrigger.refresh();
+      lenis?.resize();
       updateNavAndBroadcast(0);
     };
-    window.addEventListener('resize', onResize);
 
-    // One-time refresh after fonts & portraits finish settling
+    // Debounced ResizeObserver so dynamic height changes (Physics <-> Matrix, accordions) stay synced
+    let resizeRaf = 0;
+    let resizeTimer = 0;
+    const ro =
+      typeof ResizeObserver !== 'undefined' && mainRef.current
+        ? new ResizeObserver(() => {
+            window.clearTimeout(resizeTimer);
+            resizeTimer = window.setTimeout(() => {
+              cancelAnimationFrame(resizeRaf);
+              resizeRaf = requestAnimationFrame(refreshLayout);
+            }, 60);
+          })
+        : null;
+    if (ro && mainRef.current) {
+      ro.observe(mainRef.current);
+    }
+
+    window.addEventListener('resize', refreshLayout);
+
     if (document.fonts?.ready) {
-      document.fonts.ready.then(() => {
-        ScrollTrigger.refresh();
-        updateNavAndBroadcast(0);
-      });
+      document.fonts.ready.then(refreshLayout);
     } else {
       updateNavAndBroadcast(0);
     }
 
     return () => {
-      gsap.ticker.remove(tickerCb);
+      if (lenis) gsap.ticker.remove(tickerCb);
+      ro?.disconnect();
+      cancelAnimationFrame(resizeRaf);
+      window.clearTimeout(resizeTimer);
       window.removeEventListener('scroll', onNativeScroll);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', refreshLayout);
       window.clearTimeout(settleTimer);
       ScrollTrigger.getAll().forEach((t) => t.kill());
-      lenis.destroy();
+      lenis?.destroy();
       lenisRef.current = null;
     };
   }, []);
@@ -181,11 +233,18 @@ export function App() {
       if (locked) lenis.stop();
       else lenis.start();
     }
-    document.body.style.overflow = selectedProject ? 'hidden' : '';
+    document.body.style.overflow = locked ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
   }, [introLocked, selectedProject]);
+
+  const handleLayoutChange = useCallback(() => {
+    requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+      lenisRef.current?.resize();
+    });
+  }, []);
 
   // Static Pre-Generated 128x128 Offscreen Film Grain Tile (Zero Per-Frame CPU Rasterization)
   useEffect(() => {
@@ -327,7 +386,7 @@ export function App() {
   } else if (topBarSection === 'work') {
     navPolarity = activeBuildTheme.polarity;
     navAccent = activeBuildTheme.accent;
-  } else if (topBarSection === 'contact') {
+  } else if (topBarSection === 'contact' || topBarSection === 'studio-pass-dark') {
     navPolarity = 'dark';
     navAccent = '#C83E2B';
   }
@@ -385,7 +444,7 @@ export function App() {
       </div>
 
       {/* Main High-Craft Section Flow (Section Layout Containment) */}
-      <div className="relative z-10 shadow-[0_30px_80px_rgba(0,0,0,0.55)]">
+      <main ref={mainRef} className="relative z-10 shadow-[0_30px_80px_rgba(0,0,0,0.55)]">
         <HeroCinemaStage
           replayTrigger={replayTrigger}
           onIntroLockChange={setIntroLocked}
@@ -405,9 +464,10 @@ export function App() {
         <GravityStackLab
           onSelectLibrary={setHighlightedLibrary}
           onOpenProject={openProjectWithCurtain}
+          onLayoutChange={handleLayoutChange}
         />
         <JourneyStudioPass />
-      </div>
+      </main>
 
       <TheaterFooter onReplayIntro={handleReplayIntro} onBackToTop={handleBackToTop} />
 

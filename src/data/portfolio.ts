@@ -229,7 +229,7 @@ export const PORTFOLIO_DATA = {
         infrastructure: 'FastAPI Cloud Inference Service + Automated Alert Relays',
       },
       libraries: ['React', 'TypeScript', 'Leaflet', 'FastAPI', 'XGBoost'],
-      liveUrl: 'https://bhurakshak.vercel.app',
+      liveUrl: 'https://bhurakshak-black.vercel.app/',
       repoUrl: 'https://github.com/VanshdeepSi/bhurakshak',
       image: '/assets/projects/bhurakshak.png',
       featured: true,

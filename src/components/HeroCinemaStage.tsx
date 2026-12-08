@@ -91,6 +91,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
   const layerBackRef = useRef<HTMLDivElement>(null);
   const layerTypeBackRef = useRef<HTMLDivElement>(null);
   const heroCharRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const charCenterXsRef = useRef<number[]>([]);
   const layerCutoutRef = useRef<HTMLDivElement>(null);
   const layerTypeFrontRef = useRef<HTMLDivElement>(null);
 
@@ -120,7 +121,10 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
   const introTlRef = useRef<gsap.core.Timeline | null>(null);
 
   const [introActive, setIntroActive] = useState(true);
+  const [isCoarseDevice, setIsCoarseDevice] = useState(false);
   const introDoneRef = useRef(false);
+  const mobileTouchStateRef = useRef({ touching: false, lastTouchEnd: 0, wasCoarseShown: false });
+  const layoutCacheRef = useRef({ scrollRatio: 0, zoneW: 260, zoneH: 260, isCoarse: false });
 
   const pointerRef = useRef({
     x: 0.5,
@@ -201,9 +205,8 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     const counterObj = { val: 0 };
 
     const updateCurvePath = () => {
-      // Base rectangle sits cleanly across [0..1000] of the 1300-unit tall SVG (0..100vh),
-      // leaving [1000..1300] headroom for the elastic downward silk belly curve (0->260->0).
-      const belly = 1000 + curveObj.val;
+      // Base path fills 100% of 100lvh frame [0..1000]; during lift curves smoothly upward (1000->780->1000).
+      const belly = 1000 - curveObj.val;
       curtainPath.setAttribute(
         'd',
         `M0 0 L1440 0 L1440 1000 Q720 ${belly.toFixed(1)} 0 1000 Z`
@@ -277,7 +280,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       .to(
         curveObj,
         {
-          val: 260,
+          val: 220,
           duration: 0.44,
           ease: 'power2.out',
           onUpdate: updateCurvePath,
@@ -297,7 +300,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       .to(
         preWrap,
         {
-          y: () => -window.innerHeight * 1.36,
+          y: () => -Math.max(window.innerHeight, preWrap.offsetHeight || window.innerHeight) * 1.12,
           duration: 0.92,
           ease: 'power4.inOut',
         },
@@ -405,14 +408,51 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       pointerRef.current.clientX = e.clientX;
     };
 
+    const updateLayoutCache = () => {
+      layoutCacheRef.current.isCoarse =
+        window.matchMedia('(pointer: coarse)').matches ||
+        ('ontouchstart' in window && window.innerWidth < 1024);
+      setIsCoarseDevice(layoutCacheRef.current.isCoarse);
+      if (portraitZoneRef.current) {
+        layoutCacheRef.current.zoneW = portraitZoneRef.current.clientWidth || 260;
+        layoutCacheRef.current.zoneH = portraitZoneRef.current.clientHeight || 260;
+      }
+      layoutCacheRef.current.scrollRatio = Math.min(
+        1.25,
+        Math.max(0, window.scrollY / Math.max(1, window.innerHeight))
+      );
+      charCenterXsRef.current = heroCharRefs.current.map((ch) => {
+        if (!ch) return -9999;
+        const r = ch.getBoundingClientRect();
+        return r.left + r.width / 2;
+      });
+    };
+    updateLayoutCache();
+    document.fonts?.ready?.then(updateLayoutCache);
+
+    const onScrollPassive = () => {
+      layoutCacheRef.current.scrollRatio = Math.min(
+        1.25,
+        Math.max(0, window.scrollY / Math.max(1, window.innerHeight))
+      );
+      charCenterXsRef.current = heroCharRefs.current.map((ch) => {
+        if (!ch) return -9999;
+        const r = ch.getBoundingClientRect();
+        return r.left + r.width / 2;
+      });
+    };
+
     const onResize = () => {
       if (renderer && mat) {
         renderer.setSize(window.innerWidth, window.innerHeight);
         mat.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
       }
+      updateLayoutCache();
+    document.fonts?.ready?.then(updateLayoutCache);
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('scroll', onScrollPassive, { passive: true });
     window.addEventListener('resize', onResize);
 
     let io: IntersectionObserver | null = null;
@@ -453,30 +493,50 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       const nx = (p.x - 0.5) * 2;
       const ny = (p.y - 0.5) * 2;
 
+      // Zero-reflow cached scroll-linked 3-layer depth offset
+      const { scrollRatio, zoneW, zoneH, isCoarse } = layoutCacheRef.current;
+      const backScrollY = scrollRatio * 42;
+      const portraitScrollY = scrollRatio * 14;
+      const frontScrollY = scrollRatio * -26;
+
       if (layerBackRef.current) {
         layerBackRef.current.style.transform = `translate3d(${(nx * -8).toFixed(1)}px, ${(ny * 8).toFixed(1)}px, 0)`;
       }
       if (layerTypeBackRef.current) {
-        layerTypeBackRef.current.style.transform = `translate3d(${(nx * -12).toFixed(1)}px, ${(ny * 7).toFixed(1)}px, 0)`;
+        layerTypeBackRef.current.style.transform = `translate3d(${(nx * -12).toFixed(1)}px, ${(ny * 7 + backScrollY).toFixed(1)}px, 0)`;
       }
       if (layerCutoutRef.current) {
-        layerCutoutRef.current.style.transform = `perspective(1200px) rotateY(${(nx * 5).toFixed(2)}deg) rotateX(${(ny * -5).toFixed(2)}deg) translate3d(${(nx * 8).toFixed(1)}px, ${(ny * -8).toFixed(1)}px, 0)`;
+        layerCutoutRef.current.style.transform = `perspective(1200px) rotateY(${(nx * 5).toFixed(2)}deg) rotateX(${(ny * -5).toFixed(2)}deg) translate3d(${(nx * 8).toFixed(1)}px, ${(ny * -8 + portraitScrollY).toFixed(1)}px, 0)`;
       }
       if (layerTypeFrontRef.current) {
-        layerTypeFrontRef.current.style.transform = `translate3d(${(nx * 16).toFixed(1)}px, ${(ny * -9).toFixed(1)}px, 0)`;
+        layerTypeFrontRef.current.style.transform = `translate3d(${(nx * 16).toFixed(1)}px, ${(ny * -9 + frontScrollY).toFixed(1)}px, 0)`;
+      }
+
+      // Coarse/touch mobile: autonomous gentle figure-eight studio key-light sweep after intro completes
+      const mt = mobileTouchStateRef.current;
+      if (isCoarse && introDoneRef.current && !mt.touching && t - mt.lastTouchEnd > 2400) {
+        const driftX = zoneW * (0.5 + 0.19 * Math.sin(t * 0.00075));
+        const driftY = zoneH * (0.42 + 0.11 * Math.sin(t * 0.0015));
+        mxQuickRef.current?.(driftX);
+        myQuickRef.current?.(driftY);
+        if (!mt.wasCoarseShown) {
+          mt.wasCoarseShown = true;
+          opQuickRef.current?.(0.95);
+        } else {
+          opQuickRef.current?.(0.95);
+        }
       }
 
       if (introDoneRef.current && p.clientX > -1000) {
+        const centers = charCenterXsRef.current;
         for (let i = 0; i < HERO_NAME_CHARS.length; i++) {
           const ch = heroCharRefs.current[i];
-          if (!ch) continue;
-          const cr = ch.getBoundingClientRect();
-          const cx = cr.left + cr.width / 2;
+          const cx = centers[i];
+          if (!ch || cx === undefined || cx < -5000) continue;
           const dist = Math.abs(p.clientX - cx);
           const prox = Math.max(0, 1 - dist / 260);
           const lift = -Math.sin(prox * Math.PI * 0.5) * 6;
           ch.style.transform = `translate3d(0, ${lift.toFixed(2)}px, 0)`;
-          ch.style.filter = prox > 0.08 ? `brightness(${(1 + prox * 0.22).toFixed(2)})` : '';
         }
       }
     };
@@ -488,6 +548,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       io?.disconnect();
       canvas?.removeEventListener('webglcontextlost', onContextLost);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('scroll', onScrollPassive);
       window.removeEventListener('resize', onResize);
       geo?.dispose();
       mat?.dispose();
@@ -517,6 +578,22 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     }
   };
 
+  const handlePortraitTouch = (e: React.TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const localX = touch.clientX - r.left;
+    const localY = touch.clientY - r.top;
+
+    mobileTouchStateRef.current.touching = true;
+    pointerRef.current.tx = touch.clientX / Math.max(1, window.innerWidth);
+    pointerRef.current.ty = 1 - touch.clientY / Math.max(1, window.innerHeight);
+
+    mxQuickRef.current?.(localX);
+    myQuickRef.current?.(localY);
+    opQuickRef.current?.(1);
+  };
+
   return (
     <section
       id="hero-stage"
@@ -524,7 +601,10 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       onClick={introActive ? completeIntroSilently : undefined}
       onMouseLeave={() => {
         if (studioRingRef.current) studioRingRef.current.style.opacity = '0';
-        opQuickRef.current?.(0);
+        const isCoarseMobile =
+          window.matchMedia('(pointer: coarse)').matches ||
+          ('ontouchstart' in window && window.innerWidth < 1024);
+        if (!isCoarseMobile) opQuickRef.current?.(0);
       }}
       className={`section-contain relative min-h-screen w-full overflow-hidden bg-[#08080A] text-[#F4F0E8] ${
         introActive ? 'cursor-pointer' : ''
@@ -574,7 +654,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
                     ref={(el) => {
                       heroCharRefs.current[idx] = el;
                     }}
-                    className="inline-block will-change-transform transition-[filter] duration-150"
+                    className="inline-block will-change-transform"
                   >
                     {ch}
                   </span>
@@ -594,10 +674,20 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
                 onMouseMove={handlePortraitPointer}
                 onMouseLeave={() => {
                   if (studioRingRef.current) studioRingRef.current.style.opacity = '0';
-                  opQuickRef.current?.(0);
+                  const isCoarseMobile =
+                    window.matchMedia('(pointer: coarse)').matches ||
+                    ('ontouchstart' in window && window.innerWidth < 1024);
+                  if (!isCoarseMobile) opQuickRef.current?.(0);
                 }}
-                className="relative aspect-square w-full cursor-none"
+                onTouchStart={handlePortraitTouch}
+                onTouchMove={handlePortraitTouch}
+                onTouchEnd={() => {
+                  mobileTouchStateRef.current.touching = false;
+                  mobileTouchStateRef.current.lastTouchEnd = performance.now();
+                }}
+                className="relative aspect-square w-full md:cursor-none"
                 style={{
+                  touchAction: 'pan-y',
                   maskImage:
                     'radial-gradient(ellipse 68% 82% at 50% 42%, black 52%, transparent 98%)',
                   WebkitMaskImage:
@@ -611,17 +701,15 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
                   className="h-full w-full object-contain grayscale contrast-[1.08] select-none pointer-events-none"
                 />
 
-                {/* Studio Key-Light Full-Color Reveal (~195px Tighter Gaussian Softbox Beam) */}
+                {/* Studio Key-Light Full-Color Reveal (195px desktop tight optics / 240px soft mobile sweep) */}
                 <div
                   id="hero-keylight-layer"
                   ref={keyLightLayerRef}
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 opacity-0"
                   style={{
-                    maskImage:
-                      'radial-gradient(circle 195px at var(--mx, 50%) var(--my, 44%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.90) 38%, rgba(0,0,0,0.42) 66%, rgba(0,0,0,0) 100%)',
-                    WebkitMaskImage:
-                      'radial-gradient(circle 195px at var(--mx, 50%) var(--my, 44%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.90) 38%, rgba(0,0,0,0.42) 66%, rgba(0,0,0,0) 100%)',
+                    maskImage: `radial-gradient(circle ${isCoarseDevice ? '240px' : '195px'} at var(--mx, 50%) var(--my, 44%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 38%, rgba(0,0,0,0.44) 68%, rgba(0,0,0,0) 100%)`,
+                    WebkitMaskImage: `radial-gradient(circle ${isCoarseDevice ? '240px' : '195px'} at var(--mx, 50%) var(--my, 44%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 38%, rgba(0,0,0,0.44) 68%, rgba(0,0,0,0) 100%)`,
                   }}
                 >
                   <img
@@ -679,9 +767,9 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
                   d="M 50, 50 m -38, 0 a 38,38 0 1,1 76,0 a 38,38 0 1,1 -76,0"
                 />
               </defs>
-              <text fill="currentColor" fontSize="8.6" fontWeight="500" letterSpacing="2.4">
-                <textPath href="#orbital-text-circle">
-                  SCROLL TO EXPLORE · SELECTED WORKS ·
+              <text fill="currentColor" fontSize="6.6" fontWeight="500" letterSpacing="1.35">
+                <textPath href="#orbital-text-circle" textLength="226" lengthAdjust="spacing">
+                  {'SCROLL TO EXPLORE  •  SELECTED WORKS  •  '}
                 </textPath>
               </text>
             </svg>
@@ -717,11 +805,11 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
           id="silk-curve-preloader"
           ref={preloaderWrapRef}
           aria-hidden="true"
-          className="fixed inset-x-0 top-0 z-[9999] h-[130vh] pointer-events-none select-none will-change-transform"
+          className="fixed inset-0 h-[100lvh] min-h-[100dvh] w-full z-[9999] overflow-hidden pointer-events-none select-none will-change-transform"
         >
-          {/* Full-Width Elastic SVG Obsidian Silk Skirt */}
+          {/* Full-Width Elastic SVG Obsidian Silk Curtain */}
           <svg
-            viewBox="0 0 1440 1300"
+            viewBox="0 0 1440 1000"
             preserveAspectRatio="none"
             className="absolute inset-0 h-full w-full pointer-events-none"
           >
@@ -733,7 +821,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
           </svg>
 
           {/* Viewport-Bound Overlay Grid, Registration Ticks, Monogram & 1px Telemetry */}
-          <div className="relative h-screen w-full overflow-hidden">
+          <div className="relative h-full w-full overflow-hidden">
             {/* Ultra-faint Architectural Dot Grid */}
             <div
               className="absolute inset-0 opacity-[0.04]"

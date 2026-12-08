@@ -13,11 +13,12 @@ import { TechIcon } from './TechIcon';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const BANDS: SkillCategory[] = [
-  'Frontend & Motion',
-  'Languages & Core',
-  'Applied AI',
-  'Infrastructure',
+const MATRIX_FILTER_TABS: Array<{ id: 'ALL' | SkillCategory; label: string }> = [
+  { id: 'Frontend & Motion', label: 'Frontend' },
+  { id: 'Languages & Core', label: 'Languages' },
+  { id: 'Applied AI', label: 'Applied AI' },
+  { id: 'Infrastructure', label: 'Infra' },
+  { id: 'ALL', label: 'All' },
 ];
 
 function getTokenStyle(category: SkillCategory, idx: number, isSelected: boolean): string {
@@ -43,9 +44,17 @@ function getTokenStyle(category: SkillCategory, idx: number, isSelected: boolean
 interface Props {
   onSelectLibrary: (libName: string | null) => void;
   onOpenProject: (project: PortfolioProject) => void;
+  onLayoutChange?: () => void;
 }
 
-export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
+const BANDS: SkillCategory[] = [
+  'Frontend & Motion',
+  'Languages & Core',
+  'Applied AI',
+  'Infrastructure',
+];
+
+export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange }: Props) {
   const chamberRef = useRef<HTMLDivElement>(null);
   const capsuleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -56,6 +65,7 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
   const pointerDownPosRef = useRef({ x: 0, y: 0 });
 
   const [viewMode, setViewMode] = useState<'physics' | 'matrix'>('physics');
+  const [mobileMatrixBand, setMobileMatrixBand] = useState<'ALL' | SkillCategory>('Frontend & Motion');
   const [zeroG, setZeroG] = useState(false);
   const [selectedSkill, setSelectedSkill] = useState<SkillLibraryItem | null>(null);
   const [dropSeed, setDropSeed] = useState(0);
@@ -63,6 +73,14 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
   useEffect(() => {
     onSelectLibrary(selectedSkill?.name ?? null);
   }, [selectedSkill, onSelectLibrary]);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      ScrollTrigger.refresh();
+      onLayoutChange?.();
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [viewMode, mobileMatrixBand, selectedSkill?.id, onLayoutChange]);
 
   // Full-Bleed Architectural Obsidian 2D Matter.js Physics Chamber
   useEffect(() => {
@@ -105,29 +123,33 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
     const bodyMap = new Map<string, { body: Matter.Body; w: number; h: number }>();
     bodiesMapRef.current = bodyMap;
 
+    const isCoarseMobile =
+      window.matchMedia('(pointer: coarse)').matches ||
+      ('ontouchstart' in window && width < 768);
+
     const skills = PORTFOLIO_DATA.skillsAndLibraries;
-    const cols = Math.max(2, Math.floor(width / (isNarrow ? 155 : 205)));
+    const cols = isNarrow ? 3 : Math.max(2, Math.floor(width / 205));
 
     skills.forEach((skill, idx) => {
       const el = capsuleRefs.current[skill.id];
-      const w = Math.max(isNarrow ? 112 : 145, el ? el.offsetWidth : skill.name.length * 10 + 70);
-      const h = Math.max(isNarrow ? 42 : 52, el ? el.offsetHeight : 52);
+      const w = Math.max(isNarrow ? 94 : 145, el ? el.offsetWidth : skill.name.length * 8.5 + 54);
+      const h = Math.max(isNarrow ? 36 : 52, el ? el.offsetHeight : 52);
 
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const x = Math.min(
-        width - w / 2 - 14,
-        Math.max(w / 2 + 14, (width / (cols + 1)) * (col + 1) + (Math.random() - 0.5) * 26)
+        width - w / 2 - 12,
+        Math.max(w / 2 + 12, (width / (cols + 1)) * (col + 1) + (Math.random() - 0.5) * (isNarrow ? 16 : 26))
       );
-      const y = (isNarrow ? 30 : 38) + row * (isNarrow ? 46 : 60);
+      const y = (isNarrow ? 26 : 38) + row * (isNarrow ? 40 : 60);
 
       const body = Matter.Bodies.rectangle(x, y, w, h, {
-        chamfer: { radius: idx % 3 === 0 ? 26 : 14 },
+        chamfer: { radius: idx % 3 === 0 ? 22 : 12 },
         restitution: 0.58,
         friction: 0.14,
         frictionAir: zeroG ? 0.004 : 0.012,
         density: 0.0022,
-        angle: (Math.random() - 0.5) * 0.24,
+        angle: (Math.random() - 0.5) * 0.2,
       });
 
       if (zeroG) {
@@ -141,24 +163,27 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
       Matter.Composite.add(engine.world, body);
     });
 
-    const mouse = Matter.Mouse.create(chamber);
-    const mouseAny = mouse as unknown as {
-      mousewheel?: EventListener;
-      element?: HTMLElement;
-    };
-    if (mouseAny.element && mouseAny.mousewheel) {
-      mouseAny.element.removeEventListener('wheel', mouseAny.mousewheel);
-      mouseAny.element.removeEventListener('DOMMouseScroll', mouseAny.mousewheel);
-    }
+    let mouseConstraint: Matter.MouseConstraint | null = null;
+    if (!isCoarseMobile) {
+      const mouse = Matter.Mouse.create(chamber);
+      const mouseAny = mouse as unknown as {
+        mousewheel?: EventListener;
+        element?: HTMLElement;
+      };
+      if (mouseAny.element && mouseAny.mousewheel) {
+        mouseAny.element.removeEventListener('wheel', mouseAny.mousewheel);
+        mouseAny.element.removeEventListener('DOMMouseScroll', mouseAny.mousewheel);
+      }
 
-    const mouseConstraint = Matter.MouseConstraint.create(engine, {
-      mouse,
-      constraint: {
-        stiffness: 0.24,
-        render: { visible: false },
-      },
-    });
-    Matter.Composite.add(engine.world, mouseConstraint);
+      mouseConstraint = Matter.MouseConstraint.create(engine, {
+        mouse,
+        constraint: {
+          stiffness: 0.24,
+          render: { visible: false },
+        },
+      });
+      Matter.Composite.add(engine.world, mouseConstraint);
+    }
 
     let chamberVisible = false;
     let io: IntersectionObserver | null = null;
@@ -191,7 +216,7 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
 
       // Cursor Wind Ripple Impulse (Wakes Sleeping Bodies Nearby)
       const cp = pointerChamberRef.current;
-      if (cp.inside && !mouseConstraint.body) {
+      if (cp.inside && (!mouseConstraint || !mouseConstraint.body)) {
         const speed = Math.hypot(cp.vx, cp.vy);
         if (speed > 3.5) {
           bodyMap.forEach(({ body }) => {
@@ -321,14 +346,14 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
-            <div className="inline-flex rounded-full bg-[#DED8CC] p-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 text-xs font-medium w-full sm:w-auto">
+            <div className="inline-flex w-full sm:w-auto rounded-full bg-[#DED8CC] p-1">
               <button
                 type="button"
                 onClick={() => {
                   setViewMode('physics');
                 }}
-                className={`rounded-full px-4 py-1.5 transition-colors ${
+                className={`flex-1 sm:flex-initial rounded-full px-4 py-1.5 transition-colors ${
                   viewMode === 'physics'
                     ? 'bg-[#141312] text-[#F5F2EB]'
                     : 'text-[#5C5852] hover:text-[#141312]'
@@ -341,7 +366,7 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
                 onClick={() => {
                   setViewMode('matrix');
                 }}
-                className={`rounded-full px-4 py-1.5 transition-colors ${
+                className={`flex-1 sm:flex-initial rounded-full px-4 py-1.5 transition-colors ${
                   viewMode === 'matrix'
                     ? 'bg-[#141312] text-[#F5F2EB]'
                     : 'text-[#5C5852] hover:text-[#141312]'
@@ -352,13 +377,13 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
             </div>
 
             {viewMode === 'physics' && (
-              <>
+              <div className="grid grid-cols-3 sm:flex items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
                     setZeroG((z) => !z);
                   }}
-                  className={`rounded-full px-4 py-1.5 transition-colors ${
+                  className={`rounded-full px-3 sm:px-4 py-1.5 text-center whitespace-nowrap transition-colors ${
                     zeroG
                       ? 'bg-[#C83E2B] text-[#FAF6F0]'
                       : 'bg-[#F5F2EB] text-[#141312] hover:bg-[#141312] hover:text-[#F5F2EB]'
@@ -369,7 +394,7 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
                 <button
                   type="button"
                   onClick={fireBurst}
-                  className="rounded-full bg-[#F5F2EB] text-[#141312] px-4 py-1.5 hover:bg-[#C83E2B] hover:text-[#FAF6F0] transition-colors"
+                  className="rounded-full bg-[#F5F2EB] text-[#141312] px-3 sm:px-4 py-1.5 text-center whitespace-nowrap hover:bg-[#C83E2B] hover:text-[#FAF6F0] transition-colors"
                 >
                   Burst
                 </button>
@@ -378,16 +403,16 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
                   onClick={() => {
                     setDropSeed((s) => s + 1);
                   }}
-                  className="rounded-full bg-[#F5F2EB] text-[#141312] px-4 py-1.5 hover:bg-[#141312] hover:text-[#F5F2EB] transition-colors"
+                  className="rounded-full bg-[#F5F2EB] text-[#141312] px-3 sm:px-4 py-1.5 text-center whitespace-nowrap hover:bg-[#141312] hover:text-[#F5F2EB] transition-colors"
                 >
                   Re-Drop
                 </button>
-              </>
+              </div>
             )}
           </div>
         </div>
 
-        {/* FULL-BLEED ARCHITECTURAL OBSIDIAN PHYSICS THEATER (Zero dotted cage boxes) */}
+        {/* FULL-BLEED ARCHITECTURAL OBSIDIAN PHYSICS THEATER (pan-y scroll safe on mobile) */}
         {viewMode === 'physics' ? (
           <div
             id="gravity-physics-stage"
@@ -405,8 +430,9 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
             onPointerLeave={() => {
               pointerChamberRef.current.inside = false;
             }}
-            className="relative h-[530px] sm:h-[440px] w-full rounded-2xl overflow-hidden bg-[#101012] select-none shadow-[0_24px_60px_rgba(20,19,18,0.18)]"
+            className="relative h-[430px] sm:h-[440px] w-full rounded-2xl overflow-hidden bg-[#101012] select-none shadow-[0_24px_60px_rgba(20,19,18,0.18)]"
             style={{
+              touchAction: 'pan-y',
               backgroundImage:
                 'radial-gradient(ellipse 65% 60% at 50% 40%, rgba(244,240,232,0.06), transparent 72%)',
             }}
@@ -446,123 +472,199 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject }: Props) {
                       e.clientX - pointerDownPosRef.current.x,
                       e.clientY - pointerDownPosRef.current.y
                     );
-                    if (dist < 8) {
+                    if (dist < 10) {
+                      const entry = bodiesMapRef.current.get(skill.id);
+                      if (entry) {
+                        Matter.Sleeping.set(entry.body, false);
+                        Matter.Body.setVelocity(entry.body, {
+                          x: (Math.random() - 0.5) * 4.5,
+                          y: -5.5,
+                        });
+                        Matter.Body.setAngularVelocity(entry.body, (Math.random() - 0.5) * 0.12);
+                      }
                       setSelectedSkill((prev) => (prev?.id === skill.id ? null : skill));
                     }
                   }}
-                  className={`gravity-token absolute top-0 left-0 inline-flex items-center gap-2.5 px-4 py-2.5 sm:px-6 sm:py-3.5 text-xs sm:text-[15px] font-medium cursor-grab active:cursor-grabbing will-change-transform transition-shadow shadow-[0_8px_22px_rgba(0,0,0,0.45)] ${getTokenStyle(
+                  className={`gravity-token absolute top-0 left-0 inline-flex items-center gap-2 sm:gap-2.5 px-3.5 py-2 sm:px-6 sm:py-3.5 text-xs sm:text-[15px] font-medium cursor-grab active:cursor-grabbing will-change-transform transition-shadow shadow-[0_8px_22px_rgba(0,0,0,0.45)] ${getTokenStyle(
                     skill.category,
                     idx,
                     isSelected
                   )}`}
                 >
-                  <TechIcon iconKey={skill.iconKey} className="w-[18px] h-[18px] shrink-0" />
+                  <TechIcon iconKey={skill.iconKey} className="w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" />
                   <span className="whitespace-nowrap">{skill.name}</span>
                 </button>
               );
             })}
           </div>
         ) : (
-          /* Crisp 4-Column Recruiter Matrix Grid */
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {BANDS.map((band) => {
-              const items = PORTFOLIO_DATA.skillsAndLibraries.filter((s) => s.category === band);
-              return (
-                <div key={band} className="rounded-xl bg-[#F5F2EB] p-6 space-y-4">
-                  <p className="font-serif italic text-2xl text-[#C83E2B]">{band}</p>
-                  <div className="space-y-2">
-                    {items.map((skill) => {
-                      const active = selectedSkill?.id === skill.id;
-                      return (
-                        <button
-                          key={skill.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedSkill(skill);
-                          }}
-                          className={`w-full flex items-center justify-between rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                            active
-                              ? 'bg-[#C83E2B] text-[#FAF6F0]'
-                              : 'bg-white/70 text-[#141312] hover:bg-[#141312] hover:text-[#F5F2EB]'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <TechIcon iconKey={skill.iconKey} className="w-4 h-4 shrink-0" />
-                            <span>{skill.name}</span>
-                          </span>
-                          <span className="text-xs opacity-65 tabular-nums">
-                            {skill.usedInProjectIds.length}
-                          </span>
-                        </button>
-                      );
-                    })}
+          /* Recruiter Spec Matrix: Compact Filter + Inline Accordion on Mobile / 4-Column Grid on Desktop */
+          <div id="gravity-matrix-stage" className="space-y-4">
+            {/* Mobile Compact Single-Line Category Filter Tabs */}
+            <div className="flex md:hidden flex-nowrap items-center gap-1.5 overflow-x-auto pb-1">
+              {MATRIX_FILTER_TABS.map((tab) => {
+                const activeTab = mobileMatrixBand === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileMatrixBand(tab.id);
+                      setSelectedSkill(null);
+                    }}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-colors ${
+                      activeTab
+                        ? 'bg-[#141312] text-[#F5F2EB]'
+                        : 'bg-[#F5F2EB] text-[#5C5852] hover:text-[#141312]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+              {BANDS.map((band) => {
+                const items = PORTFOLIO_DATA.skillsAndLibraries.filter((s) => s.category === band);
+                const visibleOnMobile =
+                  mobileMatrixBand === 'ALL' || mobileMatrixBand === band;
+                return (
+                  <div
+                    key={band}
+                    className={`${
+                      visibleOnMobile ? 'block' : 'hidden md:block'
+                    } rounded-xl bg-[#F5F2EB] p-5 sm:p-6 space-y-3.5`}
+                  >
+                    <p className="font-serif italic text-2xl text-[#C83E2B]">{band}</p>
+                    <div className="space-y-2">
+                      {items.map((skill) => {
+                        const active = selectedSkill?.id === skill.id;
+                        const rowProjects = PORTFOLIO_DATA.projects.filter((p) =>
+                          skill.usedInProjectIds.includes(p.id)
+                        );
+                        return (
+                          <div key={skill.id} className="space-y-1">
+                            <button
+                              type="button"
+                              aria-expanded={active}
+                              onClick={() => {
+                                setSelectedSkill((prev) =>
+                                  prev?.id === skill.id ? null : skill
+                                );
+                              }}
+                              className={`matrix-skill-row w-full flex items-center justify-between rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                                active
+                                  ? 'bg-[#C83E2B] text-[#FAF6F0]'
+                                  : 'bg-white/75 text-[#141312] hover:bg-[#141312] hover:text-[#F5F2EB]'
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5">
+                                <TechIcon iconKey={skill.iconKey} className="w-4 h-4 shrink-0" />
+                                <span>{skill.name}</span>
+                              </span>
+                              <span className="text-xs opacity-70 tabular-nums">
+                                {skill.usedInProjectIds.length}
+                              </span>
+                            </button>
+
+                            {/* Inline Accordion Drawer Beneath Tapped Row */}
+                            <div
+                              data-matrix-drawer={skill.id}
+                              className="grid transition-[grid-template-rows] duration-[280ms] ease-out"
+                              style={{
+                                gridTemplateRows: active ? '1fr' : '0fr',
+                              }}
+                            >
+                              <div className="overflow-hidden">
+                                <div className="pt-1.5 pb-1 px-1 flex flex-wrap gap-1.5">
+                                  {rowProjects.map((proj) => (
+                                    <button
+                                      key={proj.id}
+                                      type="button"
+                                      onClick={() => onOpenProject(proj)}
+                                      className="inline-flex items-center gap-1 rounded-full bg-[#141312] text-[#F5F2EB] px-3 py-1 text-xs font-medium hover:bg-[#C83E2B] transition-colors"
+                                    >
+                                      <span>{proj.shortTitle ?? proj.title}</span>
+                                      <ArrowUpRight className="w-3 h-3" />
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         )}
 
-        {/* Docked Live Shipped-Project Tray Beneath Stage */}
-        <div
-          id="gravity-trace-tray"
-          className="border-t border-black/15 pt-5 flex flex-wrap items-center justify-between gap-4"
-        >
-          {selectedSkill ? (
-            <>
-              <div className="flex items-baseline gap-3">
-                <span className="font-serif italic text-2xl text-[#C83E2B]">
-                  {selectedSkill.name}
-                </span>
-                <span className="text-sm text-[#5C5852]">shipped in</span>
-              </div>
+        {/* Docked Live Shipped-Project Tray Beneath Stage (Hidden color-dot legend when Matrix mode is active) */}
+        {(viewMode === 'physics' || selectedSkill) && (
+          <div
+            id="gravity-trace-tray"
+            className="border-t border-black/15 pt-5 flex flex-wrap items-center justify-between gap-4"
+          >
+            {selectedSkill ? (
+              <>
+                <div className="flex items-baseline gap-3">
+                  <span className="font-serif italic text-2xl text-[#C83E2B]">
+                    {selectedSkill.name}
+                  </span>
+                  <span className="text-sm text-[#5C5852]">shipped in</span>
+                </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                {linkedProjects.map((proj) => (
+                <div className="flex flex-wrap items-center gap-3">
+                  {linkedProjects.map((proj) => (
+                    <button
+                      key={proj.id}
+                      type="button"
+                      onClick={() => {
+                        onOpenProject(proj);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#141312] text-[#F5F2EB] px-4 py-1.5 text-xs font-medium hover:bg-[#C83E2B] transition-colors"
+                    >
+                      <span>{proj.title}</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  ))}
                   <button
-                    key={proj.id}
                     type="button"
                     onClick={() => {
-                      onOpenProject(proj);
+                      setSelectedSkill(null);
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#141312] text-[#F5F2EB] px-4 py-1.5 text-xs font-medium hover:bg-[#C83E2B] transition-colors"
+                    className="text-xs text-[#5C5852] hover:text-[#C83E2B] ml-2"
                   >
-                    <span>{proj.title}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    Clear
                   </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedSkill(null);
-                  }}
-                  className="text-xs text-[#5C5852] hover:text-[#C83E2B] ml-2"
-                >
-                  Clear
-                </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-[#4D4A45]">
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#F5F2EB] ring-1 ring-black/25" />
+                  <span>Frontend</span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#1D1D22]" />
+                  <span>Languages</span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#113830]" />
+                  <span>Applied AI</span>
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#C83E2B]" />
+                  <span>Cloud &amp; Infra</span>
+                </span>
               </div>
-            </>
-          ) : (
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-[#4D4A45]">
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#F5F2EB] ring-1 ring-black/25" />
-                <span>Frontend</span>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#1D1D22]" />
-                <span>Languages</span>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#113830]" />
-                <span>Applied AI</span>
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#C83E2B]" />
-                <span>Cloud &amp; Infra</span>
-              </span>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

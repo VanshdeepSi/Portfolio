@@ -66,6 +66,34 @@ export function JourneyStudioPass() {
           },
         });
       }
+
+      // Touch / Mobile Scroll-Scrubbed 3D Studio Pass Tilt + Diagonal Specular Foil Sweep
+      const isCoarseMobile =
+        window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
+      if (isCoarseMobile && passBoundsRef.current && passCardRef.current) {
+        ScrollTrigger.create({
+          trigger: passBoundsRef.current,
+          start: 'top 90%',
+          end: 'bottom 15%',
+          scrub: true,
+          onUpdate: (self) => {
+            const p = self.progress;
+            const rotX = (6 - p * 10).toFixed(2);
+            const rotY = (Math.sin(p * Math.PI) * 3.5 - 1.5).toFixed(2);
+            if (passCardRef.current) {
+              passCardRef.current.style.transform = `perspective(1000px) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+            }
+            if (sheenRef.current) {
+              const px = (20 + p * 60).toFixed(1);
+              const py = (20 + p * 55).toFixed(1);
+              sheenRef.current.style.background = `radial-gradient(circle at ${px}% ${py}%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.08) 40%, transparent 72%)`;
+            }
+            if (holoStripRef.current) {
+              holoStripRef.current.style.backgroundPosition = `0% ${Math.round(10 + p * 170)}%`;
+            }
+          },
+        });
+      }
     }, section);
 
     return () => ctx.revert();
@@ -184,6 +212,7 @@ export function JourneyStudioPass() {
           {/* Right Column (5 Cols): Sticky 3D Holographic Brushed-Titanium Studio Pass */}
           <div id="studio-pass-sticky" ref={passBoundsRef} className="lg:col-span-5 lg:sticky lg:top-28">
             <div
+              id="studio-pass-card"
               ref={passCardRef}
               onPointerMove={handlePassMove}
               onPointerLeave={handlePassLeave}
@@ -237,8 +266,9 @@ export function JourneyStudioPass() {
                     alt={PORTFOLIO_DATA.profile.name}
                     className="h-full w-full object-cover object-top pt-1"
                     style={{
-                      maskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
-                      WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                      filter: 'saturate(0.95)',
+                      maskImage: 'linear-gradient(to bottom, black 70%, transparent 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, black 70%, transparent 100%)',
                     }}
                   />
                 </div>
@@ -271,7 +301,7 @@ export function JourneyStudioPass() {
                 </div>
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-[#78736C] shrink-0">Availability</dt>
-                  <dd className="text-right text-[#C83E2B] font-medium">Open to 2026–2027 SWE &amp; AI Roles</dd>
+                  <dd className="text-right text-[#FF5C35] font-medium">Open to 2026–2027 SWE &amp; AI Roles</dd>
                 </div>
               </dl>
 

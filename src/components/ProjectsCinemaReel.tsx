@@ -33,6 +33,83 @@ const ARCHIVE_MATTE_BG: Record<string, { bg: string; tagLight: boolean }> = {
   routemind: { bg: '#12191E', tagLight: false },
 };
 
+interface MobileChromaticPalette {
+  bg: string;
+  accent: string;
+  ink: string;
+  muted: string;
+  hairline: string;
+  isLight: boolean;
+}
+
+function getMobileChromaticCard(id: string, theme: ProjectTheme): MobileChromaticPalette {
+  switch (id) {
+    case 'thapar-elc':
+      return {
+        bg: '#EFECE4',
+        accent: '#1D4ED8',
+        ink: '#141312',
+        muted: '#5C5852',
+        hairline: 'rgba(20,19,18,0.16)',
+        isLight: true,
+      };
+    case 'car-planet':
+      return {
+        bg: '#111317',
+        accent: '#E11D48',
+        ink: '#F4F0E8',
+        muted: '#B5AFA4',
+        hairline: 'rgba(244,240,232,0.16)',
+        isLight: false,
+      };
+    case 'the-mentalist':
+      return {
+        bg: '#120F16',
+        accent: '#E25B45',
+        ink: '#F4F0E8',
+        muted: '#B8AFC2',
+        hairline: 'rgba(244,240,232,0.16)',
+        isLight: false,
+      };
+    case 'meridian':
+      return {
+        bg: '#130F0B',
+        accent: '#D4A359',
+        ink: '#F4EFE6',
+        muted: '#C2B7A3',
+        hairline: 'rgba(244,239,230,0.16)',
+        isLight: false,
+      };
+    case 'bhurakshak':
+      return {
+        bg: '#0C1614',
+        accent: '#10B981',
+        ink: '#F4EFE6',
+        muted: '#A9C2BC',
+        hairline: 'rgba(244,239,230,0.16)',
+        isLight: false,
+      };
+    case 'tata-steel-crack-detection':
+      return {
+        bg: '#10141A',
+        accent: '#F59E0B',
+        ink: '#F4EFE6',
+        muted: '#B3BAC6',
+        hairline: 'rgba(244,239,230,0.16)',
+        isLight: false,
+      };
+    default:
+      return {
+        bg: theme.bg,
+        accent: theme.accent,
+        ink: theme.polarity === 'light' ? '#141312' : '#F4EFE6',
+        muted: theme.polarity === 'light' ? '#5C5852' : '#B5AFA4',
+        hairline: theme.polarity === 'light' ? 'rgba(20,19,18,0.16)' : 'rgba(244,239,230,0.16)',
+        isLight: theme.polarity === 'light',
+      };
+  }
+}
+
 export function ProjectsCinemaReel({
   velocityRef,
   subscribeScroll,
@@ -47,6 +124,7 @@ export function ProjectsCinemaReel({
   const trackRef = useRef<HTMLDivElement>(null);
   const stRef = useRef<ScrollTrigger | null>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const mobileSentinelRefs = useRef<(HTMLDivElement | null)[]>([]);
   const mediaWrapRefs = useRef<(HTMLDivElement | null)[]>([]);
   const mediaImgRefs = useRef<(HTMLImageElement | null)[]>([]);
   const cursorBadgeRef = useRef<HTMLDivElement>(null);
@@ -96,6 +174,11 @@ export function ProjectsCinemaReel({
   const [cursorPressed, setCursorPressed] = useState(false);
   const [activeReelIdx, setActiveReelIdx] = useState(0);
   const activeReelIdxRef = useRef(0);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const [mobileArchiveIdx, setMobileArchiveIdx] = useState(0);
+  const mobileArchiveIdxRef = useRef(0);
 
   const liquidPointerRef = useRef({ nx: 0.5, ny: 0.5, vel: 0, lastX: 0, lastY: 0 });
   const cursorTargetRef = useRef({ x: 0, y: 0, cx: 0, cy: 0 });
@@ -104,6 +187,14 @@ export function ProjectsCinemaReel({
   const activeProject = FEATURED_PROJECTS[activeReelIdx] ?? FEATURED_PROJECTS[0];
   const activeTheme = activeProject.theme;
   const isLightStage = activeTheme.polarity === 'light';
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     modalOpenRef.current = modalOpen;
@@ -212,19 +303,24 @@ export function ProjectsCinemaReel({
     });
 
     mm.add('(max-width: 1023px)', () => {
-      cardRefs.current.forEach((el) => {
-        if (!el) return;
+      cardRefs.current.forEach((el, idx) => {
+        const sentinel = mobileSentinelRefs.current[idx] ?? el;
+        if (!el || !sentinel) return;
+
+        // Smooth chromatic entrance from opacity 0.85 + scale 0.96 -> full opacity 1 + scale 1 (zero washed-out fade)
         gsap.fromTo(
           el,
-          { opacity: 0, y: 28 },
+          { opacity: 0.85, scale: 0.96, y: 24 },
           {
             opacity: 1,
+            scale: 1,
             y: 0,
-            duration: 0.65,
-            ease: 'power3.out',
+            ease: 'power2.out',
             scrollTrigger: {
-              trigger: el,
-              start: 'top 86%',
+              trigger: sentinel,
+              start: 'top 88%',
+              end: 'top 62%',
+              scrub: true,
             },
           }
         );
@@ -442,6 +538,41 @@ export function ProjectsCinemaReel({
       if (archiveVisibleRef.current || activeArchiveIdxRef.current !== -1) {
         syncHoverFromPointer();
       }
+
+      // Mobile (< 1024px) Selected Works Live 01 / 06 Counter + Selected Archive Spotlight
+      if (window.innerWidth < 1024) {
+        const anchorY = 250;
+        let nextMCard = 0;
+        mobileSentinelRefs.current.forEach((sent, idx) => {
+          if (!sent) return;
+          if (sent.getBoundingClientRect().top <= anchorY) {
+            nextMCard = idx;
+          }
+        });
+        if (nextMCard !== activeReelIdxRef.current) {
+          activeReelIdxRef.current = nextMCard;
+          setActiveReelIdx(nextMCard);
+        }
+
+        if (archiveVisibleRef.current) {
+          const midY = window.innerHeight * 0.5;
+          let bestIdx = 0;
+          let bestDist = Infinity;
+          archiveRowRefs.current.forEach((row, idx) => {
+            if (!row) return;
+            const r = row.getBoundingClientRect();
+            const d = Math.abs((r.top + r.bottom) * 0.5 - midY);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = idx;
+            }
+          });
+          if (bestIdx !== mobileArchiveIdxRef.current) {
+            mobileArchiveIdxRef.current = bestIdx;
+            setMobileArchiveIdx(bestIdx);
+          }
+        }
+      }
     });
 
     const onWindowBlur = () => applyArchiveIndex(-1, 0, 0);
@@ -589,7 +720,7 @@ export function ProjectsCinemaReel({
       <div
         id="selected-builds-stage"
         ref={pinSectionRef}
-        className="relative lg:h-dvh lg:flex lg:flex-col lg:justify-between overflow-hidden pt-[72px] md:pt-20 pb-5"
+        className="relative lg:h-dvh lg:flex lg:flex-col lg:justify-between overflow-x-clip lg:overflow-hidden pt-[72px] md:pt-20 pb-10 lg:pb-5"
         style={{ backgroundColor: FEATURED_PROJECTS[0]?.theme.bg ?? '#EFECE4', color: fgPrimary }}
       >
         {/* Dedicated Hardware-Accelerated Ambient Color Planes (Opacity Crossfade Only) */}
@@ -599,25 +730,42 @@ export function ProjectsCinemaReel({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 transition-opacity duration-700 ease-out will-change-[opacity]"
             style={{
-              backgroundColor: proj.theme.bg,
+              backgroundColor: isDesktop
+                ? proj.theme.bg
+                : getMobileChromaticCard(proj.id, proj.theme).bg,
               opacity: idx === activeReelIdx ? 1 : 0,
             }}
           />
         ))}
 
-        {/* Clean Razor-Sharp Header (Just Selected Works + 01 / 06 tabular counter) */}
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-24 shrink-0 pb-3 flex items-baseline justify-between gap-4">
+        {/* Clean Razor-Sharp Sticky Header (Selected Works + Live 01 / 06 Counter) */}
+        <div
+          className="sticky top-[56px] lg:static z-30 lg:z-10 mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-24 shrink-0 py-3 lg:py-0 lg:pb-3 flex items-baseline justify-between gap-4 backdrop-blur-md lg:backdrop-blur-none transition-colors duration-500"
+          style={
+            !isDesktop
+              ? {
+                  backgroundColor: isLightStage
+                    ? 'rgba(239, 236, 228, 0.88)'
+                    : 'rgba(12, 12, 14, 0.86)',
+                }
+              : undefined
+          }
+        >
           <h2 className="font-serif text-3xl sm:text-4xl tracking-[-0.02em]" style={{ color: fgPrimary }}>
             Selected Works
           </h2>
-          <span className="text-sm tabular-nums font-medium" style={{ color: fgSecondary }}>
+          <span
+            id="selected-works-live-counter"
+            className="text-sm tabular-nums font-medium"
+            style={{ color: fgSecondary }}
+          >
             {(activeReelIdx + 1).toString().padStart(2, '0')} /{' '}
             {FEATURED_PROJECTS.length.toString().padStart(2, '0')}
           </span>
         </div>
 
-        {/* Horizontal Gallery Track */}
-        <div className="relative z-10 lg:flex-1 lg:min-h-0 lg:flex lg:items-center">
+        {/* Horizontal Gallery Track (Desktop) / Chromatic Stacking Showcase (Mobile) */}
+        <div className="relative z-10 lg:flex-1 lg:min-h-0 lg:flex lg:items-center mt-4 lg:mt-0">
           <div
             ref={trackRef}
             onMouseMove={(e) => {
@@ -626,7 +774,7 @@ export function ProjectsCinemaReel({
             }}
             onMouseDown={() => setCursorPressed(true)}
             onMouseUp={() => setCursorPressed(false)}
-            className="flex flex-col lg:flex-row gap-12 lg:gap-16 pl-6 md:pl-14 lg:pl-[max(3.5rem,7vw)] pr-6 md:pr-14 lg:pr-24 lg:h-full lg:max-h-[min(560px,calc(100dvh-215px))] lg:w-max items-stretch"
+            className="flex flex-col lg:flex-row gap-8 lg:gap-16 px-4 sm:px-6 md:px-14 lg:pl-[max(3.5rem,7vw)] lg:pr-24 lg:h-full lg:max-h-[min(560px,calc(100dvh-215px))] lg:w-max items-stretch"
           >
             {FEATURED_PROJECTS.map((project, idx) => {
               const isXray = Boolean(xrayMap[project.id]);
@@ -635,24 +783,56 @@ export function ProjectsCinemaReel({
                 highlightedLibrary && project.libraries.includes(highlightedLibrary);
               const isMediaHovered = hoveredIdx === idx && !isXray;
               const slideTheme = project.theme;
-              const slideLight = slideTheme.polarity === 'light';
-              const slideInk = slideLight ? '#141312' : '#F4EFE6';
-              const slideMuted = slideLight ? '#5C5852' : '#B5AFA4';
+              const mobPalette = getMobileChromaticCard(project.id, slideTheme);
+              const slideLight = isDesktop ? slideTheme.polarity === 'light' : mobPalette.isLight;
+              const slideInk = isDesktop
+                ? slideLight
+                  ? '#141312'
+                  : '#F4EFE6'
+                : mobPalette.ink;
+              const slideMuted = isDesktop
+                ? slideLight
+                  ? '#5C5852'
+                  : '#B5AFA4'
+                : mobPalette.muted;
+              const cardPrimary = isDesktop ? fgPrimary : mobPalette.ink;
+              const cardSecondary = isDesktop ? fgSecondary : mobPalette.muted;
+              const cardHairline = isDesktop ? hairline : mobPalette.hairline;
+              const cardAccent = isDesktop ? slideTheme.accent : mobPalette.accent;
 
               return (
-                <article
-                  key={project.id}
-                  ref={(el) => {
-                    cardRefs.current[idx] = el;
-                  }}
-                  onClick={() => {
-                    onOpenProject(project);
-                  }}
-                  style={{ color: fgPrimary }}
-                  className={`featured-build-card group relative w-full lg:w-[min(68vw,820px)] lg:h-full flex flex-col justify-between shrink-0 cursor-pointer transition-opacity duration-300 ${
-                    isCentered ? 'lg:opacity-100' : 'lg:opacity-55'
-                  }`}
-                >
+                <div key={project.id} className="contents">
+                  {/* Non-sticky mobile scroll anchor for accurate 01 / 06 card tracking */}
+                  <div
+                    ref={(el) => {
+                      mobileSentinelRefs.current[idx] = el;
+                    }}
+                    data-card-sentinel={idx}
+                    aria-hidden="true"
+                    className="lg:hidden h-px w-full -mb-8 pointer-events-none"
+                  />
+
+                  <article
+                    ref={(el) => {
+                      cardRefs.current[idx] = el;
+                    }}
+                    onClick={() => {
+                      onOpenProject(project);
+                    }}
+                    style={
+                      isDesktop
+                        ? { color: fgPrimary }
+                        : {
+                            backgroundColor: mobPalette.bg,
+                            borderColor: mobPalette.hairline,
+                            color: mobPalette.ink,
+                            zIndex: 10 + idx,
+                          }
+                    }
+                    className={`featured-build-card group sticky top-[112px] lg:static w-full lg:w-[min(68vw,820px)] lg:h-full flex flex-col justify-between shrink-0 cursor-pointer transition-opacity duration-300 rounded-2xl border p-4 sm:p-5 shadow-[0_24px_56px_rgba(0,0,0,0.34)] lg:rounded-none lg:border-0 lg:p-0 lg:shadow-none ${
+                      isCentered ? 'lg:opacity-100' : 'lg:opacity-55'
+                    }`}
+                  >
                   {/* Sculpted 3D-Tilt & WebGL Refraction Frame */}
                   <div
                     ref={(el) => {
@@ -709,26 +889,26 @@ export function ProjectsCinemaReel({
 
                     {/* Animated 3-Layer SVG System Architecture Blueprint Peel */}
                     <div
-                      className={`absolute inset-0 z-10 p-6 sm:p-8 flex flex-col justify-between transition-opacity duration-300 ${
+                      className={`absolute inset-0 z-10 p-4 sm:p-7 flex flex-col justify-between overflow-y-auto transition-opacity duration-300 ${
                         isXray ? 'opacity-100' : 'opacity-0 pointer-events-none'
                       }`}
                       style={{
                         backgroundColor: slideLight
-                          ? 'rgba(239, 236, 228, 0.94)'
-                          : 'rgba(11, 11, 13, 0.92)',
+                          ? 'rgba(239, 236, 228, 0.95)'
+                          : 'rgba(11, 11, 13, 0.94)',
                         color: slideInk,
                       }}
                     >
-                      <div className="flex items-center justify-between">
-                        <p className="font-serif italic text-xl" style={{ color: slideTheme.accent }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-serif italic text-lg sm:text-xl" style={{ color: cardAccent }}>
                           System Architecture
                         </p>
-                        <span className="text-xs" style={{ color: slideMuted }}>
+                        <span className="text-[11px] sm:text-xs" style={{ color: slideMuted }}>
                           {project.role}
                         </span>
                       </div>
 
-                      <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-6 my-auto">
+                      <div className="relative grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6 my-auto py-2">
                         <svg
                           viewBox="0 0 600 12"
                           aria-hidden="true"
@@ -739,71 +919,71 @@ export function ProjectsCinemaReel({
                             y1="6"
                             x2="570"
                             y2="6"
-                            stroke={slideTheme.accent}
+                            stroke={cardAccent}
                             strokeWidth="1.5"
                             strokeDasharray="6 6"
                           />
                         </svg>
 
-                        <div className="border-l-2 pl-3.5" style={{ borderColor: slideTheme.accent }}>
-                          <p className="text-xs mb-1" style={{ color: slideMuted }}>
+                        <div className="border-l-2 pl-3" style={{ borderColor: cardAccent }}>
+                          <p className="text-[11px] sm:text-xs mb-0.5" style={{ color: slideMuted }}>
                             Interface
                           </p>
-                          <p className="text-sm font-medium leading-relaxed">
+                          <p className="text-xs sm:text-sm font-medium leading-snug sm:leading-relaxed">
                             {project.architecture.interface}
                           </p>
                         </div>
 
-                        <div className="border-l-2 pl-3.5" style={{ borderColor: hairline }}>
-                          <p className="text-xs mb-1" style={{ color: slideMuted }}>
+                        <div className="border-l-2 pl-3" style={{ borderColor: cardHairline }}>
+                          <p className="text-[11px] sm:text-xs mb-0.5" style={{ color: slideMuted }}>
                             Logic &amp; Pipeline
                           </p>
-                          <p className="text-sm font-medium leading-relaxed">
+                          <p className="text-xs sm:text-sm font-medium leading-snug sm:leading-relaxed">
                             {project.architecture.logic}
                           </p>
                         </div>
 
-                        <div className="border-l-2 pl-3.5" style={{ borderColor: hairline }}>
-                          <p className="text-xs mb-1" style={{ color: slideMuted }}>
+                        <div className="border-l-2 pl-3" style={{ borderColor: cardHairline }}>
+                          <p className="text-[11px] sm:text-xs mb-0.5" style={{ color: slideMuted }}>
                             Infrastructure
                           </p>
-                          <p className="text-sm font-medium leading-relaxed">
+                          <p className="text-xs sm:text-sm font-medium leading-snug sm:leading-relaxed">
                             {project.architecture.infrastructure}
                           </p>
                         </div>
                       </div>
 
-                      <p className="text-xs" style={{ color: slideMuted }}>
+                      <p className="text-[11px] sm:text-xs" style={{ color: slideMuted }}>
                         {project.libraries.join(' · ')}
                       </p>
                     </div>
                   </div>
 
                   {/* Clean Typographic Metadata Band Synced to Active Stage Polarity */}
-                  <div className="shrink-0 space-y-1.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <div className="shrink-0 space-y-2 lg:space-y-1.5">
+                    <div className="flex flex-col lg:flex-row lg:items-baseline lg:justify-between gap-2 lg:gap-3">
                       <h3
-                        className="font-serif text-3xl sm:text-4xl leading-none tracking-[-0.02em]"
-                        style={{ color: fgPrimary }}
+                        className="font-serif text-2xl sm:text-3xl lg:text-4xl leading-tight lg:leading-none tracking-[-0.02em]"
+                        style={{ color: cardPrimary }}
                       >
                         {project.title}
                       </h3>
 
-                      <div className="flex items-center gap-4 text-xs sm:text-sm font-medium">
+                      <div className="flex items-center justify-between lg:justify-end gap-4 text-xs sm:text-sm font-medium shrink-0">
                         <button
                           type="button"
                           onClick={(e) => toggleXray(project.id, e)}
-                          className="rounded-full border px-3 py-0.5 text-xs transition-colors"
+                          className="rounded-full border px-3 py-1 lg:py-0.5 text-xs transition-colors"
                           style={
                             isXray
                               ? {
-                                  backgroundColor: activeTheme.accent,
-                                  borderColor: activeTheme.accent,
+                                  backgroundColor: isDesktop ? activeTheme.accent : cardAccent,
+                                  borderColor: isDesktop ? activeTheme.accent : cardAccent,
                                   color: '#FFFFFF',
                                 }
                               : {
-                                  borderColor: hairline,
-                                  color: fgSecondary,
+                                  borderColor: cardHairline,
+                                  color: cardSecondary,
                                 }
                           }
                         >
@@ -811,8 +991,14 @@ export function ProjectsCinemaReel({
                         </button>
 
                         <span
-                          className="editorial-link pb-0.5"
-                          style={{ color: isCentered ? slideTheme.accent : activeTheme.accent }}
+                          className="editorial-link pb-0.5 whitespace-nowrap"
+                          style={{
+                            color: isDesktop
+                              ? isCentered
+                                ? slideTheme.accent
+                                : activeTheme.accent
+                              : cardAccent,
+                          }}
                         >
                           <span>Read case study</span>
                           <ArrowUpRight className="w-3.5 h-3.5" />
@@ -820,16 +1006,17 @@ export function ProjectsCinemaReel({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-baseline justify-between gap-3">
-                      <p className="text-sm truncate max-w-xl" style={{ color: fgSecondary }}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 lg:gap-3">
+                      <p className="text-xs sm:text-sm line-clamp-2 lg:line-clamp-none lg:truncate max-w-xl" style={{ color: cardSecondary }}>
                         {project.tagline}
                       </p>
-                      <span className="text-xs" style={{ color: fgSecondary }}>
+                      <span className="text-[11px] sm:text-xs" style={{ color: cardSecondary }}>
                         {project.libraries.slice(0, 4).join(' · ')}
                       </span>
                     </div>
                   </div>
                 </article>
+              </div>
               );
             })}
           </div>
@@ -1059,6 +1246,7 @@ export function ProjectsCinemaReel({
             {PORTFOLIO_DATA.projects.map((project, rowIdx) => {
               const matchesLib =
                 highlightedLibrary && project.libraries.includes(highlightedLibrary);
+              const isMobileActive = !isDesktop && mobileArchiveIdx === rowIdx;
 
               return (
                 <div
@@ -1070,6 +1258,7 @@ export function ProjectsCinemaReel({
                   tabIndex={0}
                   data-hovered="false"
                   data-dimmed="false"
+                  data-mobile-active={isMobileActive ? 'true' : 'false'}
                   onFocus={() => applyArchiveIndex(rowIdx, window.innerWidth * 0.5, window.innerHeight * 0.5)}
                   onBlur={() => applyArchiveIndex(-1, 0, 0)}
                   onClick={() => {
@@ -1081,12 +1270,16 @@ export function ProjectsCinemaReel({
                       onOpenProject(project);
                     }
                   }}
-                  className="archive-row border-t border-black/12 py-8 md:py-10 cursor-pointer focus:outline-none"
+                  className="archive-row border-t border-black/12 py-7 md:py-10 cursor-pointer focus:outline-none"
                 >
-                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-4">
+                  <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-3 sm:gap-4">
                     {/* Left: Index Numeral + Spacious Display Sans Title */}
                     <div className="archive-row-left flex items-baseline gap-4 md:gap-6 min-w-0">
-                      <span className="text-xs font-medium tabular-nums text-[#78736C] shrink-0">
+                      <span
+                        className={`text-xs font-medium tabular-nums shrink-0 transition-colors duration-300 ${
+                          isMobileActive ? 'text-[#C83E2B] font-semibold' : 'text-[#78736C]'
+                        }`}
+                      >
                         {project.index}
                       </span>
                       {matchesLib && (
@@ -1100,14 +1293,33 @@ export function ProjectsCinemaReel({
                       </h4>
                     </div>
 
-                    {/* Right: Discipline & Stack Summary + Year */}
-                    <div className="archive-row-right flex items-baseline gap-5 text-sm text-[#5C5852] sm:text-right shrink-0 sm:whitespace-nowrap">
-                      <span>
+                    {/* Right: Discipline & Stack Summary + Mobile Scroll-Center Thumbnail Pill + Year */}
+                    <div className="archive-row-right flex items-center justify-between sm:justify-end gap-4 sm:gap-5 text-sm text-[#5C5852] sm:text-right shrink-0 sm:whitespace-nowrap">
+                      <span className="truncate">
                         {project.role} · {project.libraries.slice(0, 3).join(' · ')}
                       </span>
-                      <span className="tabular-nums text-xs text-[#78736C] shrink-0">
-                        {project.year}
-                      </span>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div
+                          aria-hidden="true"
+                          className={`lg:hidden h-10 rounded overflow-hidden border border-black/12 bg-black/5 shadow-sm transition-[width,opacity,transform] duration-300 ease-out will-change-transform ${
+                            isMobileActive ? 'w-14 opacity-100 scale-100' : 'w-0 opacity-0 scale-90 border-0'
+                          }`}
+                        >
+                          <img
+                            src={project.image}
+                            alt=""
+                            decoding="async"
+                            className="h-full w-full object-cover object-top"
+                          />
+                        </div>
+                        <span
+                          className={`tabular-nums text-xs shrink-0 transition-colors duration-300 ${
+                            isMobileActive ? 'text-[#C83E2B] font-medium' : 'text-[#78736C]'
+                          }`}
+                        >
+                          {project.year}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
