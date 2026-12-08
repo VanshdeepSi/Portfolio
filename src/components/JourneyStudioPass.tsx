@@ -1,0 +1,319 @@
+import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowUpRight } from 'lucide-react';
+import { PORTFOLIO_DATA } from '../data/portfolio';
+import { SlotRollText } from './SlotRollText';
+
+gsap.registerPlugin(ScrollTrigger);
+
+export function JourneyStudioPass() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const spineTrackRef = useRef<HTMLDivElement>(null);
+  const spineFillRef = useRef<HTMLDivElement>(null);
+  const spineTipRef = useRef<HTMLDivElement>(null);
+  const passCardRef = useRef<HTMLDivElement>(null);
+  const sheenRef = useRef<HTMLDivElement>(null);
+  const holoStripRef = useRef<HTMLDivElement>(null);
+
+  const activeNodeRef = useRef(0);
+  const rotXQuickRef = useRef<((v: number) => void) | null>(null);
+  const rotYQuickRef = useRef<((v: number) => void) | null>(null);
+  const [istClock, setIstClock] = useState('');
+  const [activeNodeIdx, setActiveNodeIdx] = useState(0);
+
+  useEffect(() => {
+    const card = passCardRef.current;
+    if (!card) return;
+    gsap.set(card, { transformPerspective: 1000 });
+    rotXQuickRef.current = gsap.quickTo(card, 'rotateX', { duration: 0.35, ease: 'power3.out' });
+    rotYQuickRef.current = gsap.quickTo(card, 'rotateY', { duration: 0.35, ease: 'power3.out' });
+  }, []);
+
+  useEffect(() => {
+    const update = () => {
+      try {
+        const fmt = new Intl.DateTimeFormat('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+        }).format(new Date());
+        setIstClock(`${fmt} IST`);
+      } catch {
+        setIstClock('IST');
+      }
+    };
+    update();
+    const id = window.setInterval(update, 15000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    const ctx = gsap.context(() => {
+      if (spineTrackRef.current && spineFillRef.current && spineTipRef.current) {
+        ScrollTrigger.create({
+          trigger: spineTrackRef.current,
+          start: 'top 65%',
+          end: 'bottom 55%',
+          scrub: 0.4,
+          onUpdate: (self) => {
+            const p = self.progress;
+            spineFillRef.current!.style.transform = `scaleY(${p.toFixed(4)})`;
+            spineTipRef.current!.style.top = `${(p * 100).toFixed(2)}%`;
+            const idx = Math.min(
+              PORTFOLIO_DATA.journey.length - 1,
+              Math.floor(p * PORTFOLIO_DATA.journey.length)
+            );
+            if (idx !== activeNodeRef.current) {
+              activeNodeRef.current = idx;
+              setActiveNodeIdx(idx);
+            }
+          },
+        });
+      }
+    }, section);
+
+    return () => ctx.revert();
+  }, []);
+
+  const handlePassMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const card = passCardRef.current;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+
+    rotYQuickRef.current?.(nx * 14);
+    rotXQuickRef.current?.(ny * -14);
+    if (sheenRef.current) {
+      const px = ((nx + 0.5) * 100).toFixed(1);
+      const py = ((ny + 0.5) * 100).toFixed(1);
+      sheenRef.current.style.background = `radial-gradient(circle at ${px}% ${py}%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 38%, transparent 72%)`;
+    }
+    if (holoStripRef.current) {
+      const shift = Math.round((nx + ny + 1) * 95);
+      holoStripRef.current.style.backgroundPosition = `0% ${shift}%`;
+    }
+  };
+
+  const handlePassLeave = () => {
+    rotYQuickRef.current?.(0);
+    rotXQuickRef.current?.(0);
+    if (sheenRef.current) {
+      sheenRef.current.style.background =
+        'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.14) 0%, transparent 60%)';
+    }
+  };
+
+  return (
+    <section
+      id="journey"
+      ref={sectionRef}
+      className="section-contain relative z-10 bg-[#F5F2EB] text-[#141312] border-t border-black/10 pt-24 md:pt-28 pb-28 sm:pb-32 scroll-mt-24"
+    >
+      <div className="mx-auto max-w-[1440px] px-6 md:px-14 lg:pr-24">
+        <div className="mb-14 flex flex-wrap items-baseline justify-between gap-4 border-b border-black/15 pb-6">
+          <h2 className="font-serif text-4xl sm:text-5xl tracking-[-0.02em] text-[#141312]">
+            Journey &amp; Education
+          </h2>
+          <span className="text-sm text-[#5C5852]">Patiala &amp; New Delhi</span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start">
+          {/* Left Column (7 Cols): Scroll-Drawn Liquid #C83E2B Architectural Spine */}
+          <div ref={spineTrackRef} className="lg:col-span-7 relative pl-8 sm:pl-12">
+            <div
+              aria-hidden="true"
+              className="absolute left-2 sm:left-3 top-2 bottom-2 w-[1px] bg-black/15"
+            >
+              <div
+                ref={spineFillRef}
+                className="w-full h-full bg-[#C83E2B] origin-top"
+                style={{ transform: 'scaleY(0)' }}
+              />
+              <div
+                ref={spineTipRef}
+                className="absolute -left-[4px] h-2.5 w-2.5 rounded-full bg-[#C83E2B] shadow-[0_0_14px_rgba(200,62,43,0.85)]"
+                style={{ top: '0%' }}
+              />
+            </div>
+
+            <div className="space-y-6">
+              {PORTFOLIO_DATA.journey.map((item, idx) => {
+                const isLit = idx <= activeNodeIdx;
+                return (
+                  <article
+                    key={item.id}
+                    className={`journey-card relative rounded-xl p-6 transition-[transform,background-color,box-shadow] duration-300 hover:-translate-y-0.5 ${
+                      isLit
+                        ? 'bg-[#FFFFFF] shadow-[0_12px_36px_rgba(20,19,18,0.06)]'
+                        : 'bg-[#FAF8F3]/80 hover:bg-[#FFFFFF]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -left-[30px] sm:-left-[42px] top-7 h-2 w-2 rounded-full border transition-colors ${
+                        isLit
+                          ? 'bg-[#C83E2B] border-[#C83E2B]'
+                          : 'bg-[#F5F2EB] border-black/35'
+                      }`}
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+                      <span className={isLit ? 'text-[#C83E2B] font-medium' : 'text-[#5C5852]'}>
+                        {item.organization}
+                      </span>
+                      <span className="text-[#6E6A63] tabular-nums">
+                        {item.period} · {item.location}
+                      </span>
+                    </div>
+
+                    <h3 className="font-serif text-2xl sm:text-3xl leading-tight text-[#141312]">
+                      {item.title}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-[#4A4742] mt-2.5">{item.detail}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right Column (5 Cols): Sticky 3D Holographic Brushed-Titanium Studio Pass */}
+          <div id="studio-pass-sticky" className="lg:col-span-5 lg:sticky lg:top-28">
+            <div
+              ref={passCardRef}
+              onPointerMove={handlePassMove}
+              onPointerLeave={handlePassLeave}
+              className="relative overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#1C1D22] via-[#111215] to-[#090A0C] text-[#F4F0E8] p-6 sm:p-8 shadow-[0_36px_80px_-18px_rgba(20,19,18,0.5),inset_0_1px_0_rgba(255,255,255,0.1)] will-change-transform"
+            >
+              {/* Prismatic Holographic Foil Security Edge */}
+              <div
+                ref={holoStripRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 bottom-0 left-0 w-[6px] opacity-90"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(180deg, #C81D25, #D4A359, #10B981, #38BDF8, #A855F7, #C81D25)',
+                  backgroundSize: '100% 300%',
+                  backgroundPosition: '0% 25%',
+                }}
+              />
+
+              {/* Brushed-Metal Specular Reflection Layer */}
+              <div
+                ref={sheenRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 transition-[background] duration-150"
+                style={{
+                  background:
+                    'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.14) 0%, transparent 60%)',
+                }}
+              />
+
+              {/* Machined Lanyard Slot */}
+              <div className="relative z-10 mx-auto mb-6 h-2.5 w-16 rounded-full bg-[#070708] border border-white/15" />
+
+              <div className="relative z-10 flex items-center justify-between text-xs text-[#A6A198] border-b border-white/15 pb-3.5 mb-6">
+                <span className="font-medium text-[#F4F0E8]/90">Studio Pass</span>
+                <span className="inline-flex items-center gap-2 tabular-nums">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse" />
+                  <span>{istClock || 'IST'}</span>
+                </span>
+              </div>
+
+              <div className="relative z-10 flex items-center gap-5">
+                <div
+                  className="h-28 w-24 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-gradient-to-b from-[#1D1E23] to-[#0B0C0E]"
+                  style={{
+                    backgroundImage:
+                      'radial-gradient(circle at 50% 34%, rgba(244,240,232,0.16), rgba(10,11,13,0.96) 76%)',
+                  }}
+                >
+                  <img
+                    src={PORTFOLIO_DATA.profile.portrait}
+                    alt={PORTFOLIO_DATA.profile.name}
+                    className="h-full w-full object-cover object-top pt-1"
+                    style={{
+                      maskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                    }}
+                  />
+                </div>
+                <div>
+                  <h3 className="font-serif text-3xl leading-none text-[#F4F0E8]">
+                    {PORTFOLIO_DATA.profile.name}
+                  </h3>
+                  <p className="text-xs text-[#A6A198] mt-2">
+                    B.E. Electronics &amp; Computer · TIET ’29
+                  </p>
+                  <p className="text-xs text-[#78736C] mt-0.5">
+                    {PORTFOLIO_DATA.profile.location}
+                  </p>
+                </div>
+              </div>
+
+              <p className="relative z-10 mt-6 text-sm leading-relaxed text-[#A6A198] border-t border-white/15 pt-5">
+                {PORTFOLIO_DATA.profile.studioPassBio}
+              </p>
+
+              {/* Clean Minimal 3-Row Specification Ledger */}
+              <dl className="relative z-10 mt-5 border-t border-white/10 pt-4 space-y-2.5 text-xs">
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-[#78736C] shrink-0">Focus</dt>
+                  <dd className="text-right text-[#F4F0E8]/90">Full-Stack, Motion &amp; Applied AI</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-[#78736C] shrink-0">Location</dt>
+                  <dd className="text-right text-[#F4F0E8]/90">Patiala &amp; New Delhi, IN</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-[#78736C] shrink-0">Availability</dt>
+                  <dd className="text-right text-[#C83E2B] font-medium">Open to 2026–2027 SWE &amp; AI Roles</dd>
+                </div>
+              </dl>
+
+              {/* Magnetic Action Links with Single-Line SlotRollText */}
+              <div
+                id="studio-pass-links"
+                className="relative z-10 mt-6 pt-5 border-t border-white/10 flex flex-wrap items-center gap-5 text-xs font-medium"
+              >
+                <a
+                  href={`mailto:${PORTFOLIO_DATA.profile.email}`}
+                  aria-label="Email me"
+                  className="group inline-flex items-center gap-1.5 rounded-full bg-[#F4F0E8] text-[#111215] px-4 py-2 hover:bg-[#C83E2B] hover:text-[#F4F0E8] transition-colors"
+                >
+                  <SlotRollText label="Email me" />
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+                <a
+                  href={PORTFOLIO_DATA.profile.socials[0].href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="GitHub"
+                  className="group editorial-link text-[#F4F0E8] hover:text-[#C83E2B] pb-0.5"
+                >
+                  <SlotRollText label="GitHub" />
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+                <a
+                  href={PORTFOLIO_DATA.profile.socials[1].href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="LinkedIn"
+                  className="group editorial-link text-[#F4F0E8] hover:text-[#C83E2B] pb-0.5"
+                >
+                  <SlotRollText label="LinkedIn" />
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
