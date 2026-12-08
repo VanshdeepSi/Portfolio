@@ -152,19 +152,34 @@ export function JourneyStudioPass() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start">
           {/* Left Column (7 Cols): Scroll-Drawn Liquid #C83E2B Architectural Spine */}
-          <div ref={spineTrackRef} className="lg:col-span-7 relative pl-8 sm:pl-12">
+          <div ref={spineTrackRef} className="lg:col-span-7 relative">
+            {/* Shared 24px Spine Gutter (exact x=12px center on mobile & desktop) */}
             <div
               aria-hidden="true"
-              className="absolute left-2 sm:left-3 top-2 bottom-2 w-[1px] bg-black/15"
+              className="pointer-events-none absolute left-0 top-8 bottom-6 w-6 z-0"
             >
               <div
-                ref={spineFillRef}
-                className="w-full h-full bg-[#C83E2B] origin-top"
-                style={{ transform: 'scaleY(0)' }}
-              />
+                id="journey-spine-rail"
+                className="absolute left-1/2 -translate-x-1/2 inset-y-0 w-[2px] bg-black/[0.12] overflow-hidden"
+              >
+                <div
+                  id="journey-spine-fill"
+                  ref={spineFillRef}
+                  className="w-full h-full bg-[#C83E2B] origin-top"
+                  style={{ transform: 'scaleY(0)' }}
+                />
+              </div>
+            </div>
+
+            {/* Live Scroll Orb Layer (z-20, exact x=12px center so it nests concentrically inside nodes) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-8 bottom-6 w-6 z-20"
+            >
               <div
+                id="journey-spine-tip"
                 ref={spineTipRef}
-                className="absolute -left-[4px] h-2.5 w-2.5 rounded-full bg-[#C83E2B] shadow-[0_0_14px_rgba(200,62,43,0.85)]"
+                className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full bg-[#C83E2B] shadow-[0_0_12px_rgba(200,62,43,0.8)]"
                 style={{ top: '0%' }}
               />
             </div>
@@ -173,37 +188,40 @@ export function JourneyStudioPass() {
               {PORTFOLIO_DATA.journey.map((item, idx) => {
                 const isLit = idx <= activeNodeIdx;
                 return (
-                  <article
-                    key={item.id}
-                    className={`journey-card relative rounded-xl p-6 transition-[transform,background-color,box-shadow] duration-300 hover:-translate-y-0.5 ${
-                      isLit
-                        ? 'bg-[#FFFFFF] shadow-[0_12px_36px_rgba(20,19,18,0.06)]'
-                        : 'bg-[#FAF8F3]/80 hover:bg-[#FFFFFF]'
-                    }`}
-                  >
+                  <div key={item.id} className="relative pl-9 sm:pl-12">
+                    {/* Milestone Ring anchored to static row wrapper (exact x=12px center, immune to card hover lift) */}
                     <span
                       aria-hidden="true"
-                      className={`absolute -left-[30px] sm:-left-[42px] top-7 h-2 w-2 rounded-full border transition-colors ${
+                      data-journey-node=""
+                      className={`pointer-events-none absolute left-3 -translate-x-1/2 top-8 -translate-y-1/2 z-10 h-3 w-3 rounded-full border-[1.5px] ring-[3px] ring-[#F5F2EB] transition-[background-color,border-color,transform] duration-300 ${
                         isLit
-                          ? 'bg-[#C83E2B] border-[#C83E2B]'
-                          : 'bg-[#F5F2EB] border-black/35'
+                          ? 'bg-[#F5F2EB] border-[#C83E2B] scale-110'
+                          : 'bg-[#F5F2EB] border-black/30'
                       }`}
                     />
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
-                      <span className={isLit ? 'text-[#C83E2B] font-medium' : 'text-[#5C5852]'}>
-                        {item.organization}
-                      </span>
-                      <span className="text-[#6E6A63] tabular-nums">
-                        {item.period} · {item.location}
-                      </span>
-                    </div>
+                    <article
+                      className={`journey-card relative rounded-xl p-6 transition-[transform,background-color,box-shadow] duration-300 hover:-translate-y-0.5 ${
+                        isLit
+                          ? 'bg-[#FFFFFF] shadow-[0_12px_36px_rgba(20,19,18,0.06)]'
+                          : 'bg-[#FAF8F3]/80 hover:bg-[#FFFFFF]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+                        <span className={isLit ? 'text-[#C83E2B] font-medium' : 'text-[#5C5852]'}>
+                          {item.organization}
+                        </span>
+                        <span className="text-[#6E6A63] tabular-nums">
+                          {item.period} · {item.location}
+                        </span>
+                      </div>
 
-                    <h3 className="font-serif text-2xl sm:text-3xl leading-tight text-[#141312]">
-                      {item.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-[#4A4742] mt-2.5">{item.detail}</p>
-                  </article>
+                      <h3 className="font-serif text-2xl sm:text-3xl leading-tight text-[#141312]">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm leading-relaxed text-[#4A4742] mt-2.5">{item.detail}</p>
+                    </article>
+                  </div>
                 );
               })}
             </div>
