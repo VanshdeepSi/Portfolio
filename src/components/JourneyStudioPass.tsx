@@ -12,23 +12,14 @@ export function JourneyStudioPass() {
   const spineTrackRef = useRef<HTMLDivElement>(null);
   const spineFillRef = useRef<HTMLDivElement>(null);
   const spineTipRef = useRef<HTMLDivElement>(null);
+  const passBoundsRef = useRef<HTMLDivElement>(null);
   const passCardRef = useRef<HTMLDivElement>(null);
   const sheenRef = useRef<HTMLDivElement>(null);
   const holoStripRef = useRef<HTMLDivElement>(null);
 
   const activeNodeRef = useRef(0);
-  const rotXQuickRef = useRef<((v: number) => void) | null>(null);
-  const rotYQuickRef = useRef<((v: number) => void) | null>(null);
   const [istClock, setIstClock] = useState('');
   const [activeNodeIdx, setActiveNodeIdx] = useState(0);
-
-  useEffect(() => {
-    const card = passCardRef.current;
-    if (!card) return;
-    gsap.set(card, { transformPerspective: 1000 });
-    rotXQuickRef.current = gsap.quickTo(card, 'rotateX', { duration: 0.35, ease: 'power3.out' });
-    rotYQuickRef.current = gsap.quickTo(card, 'rotateY', { duration: 0.35, ease: 'power3.out' });
-  }, []);
 
   useEffect(() => {
     const update = () => {
@@ -81,18 +72,21 @@ export function JourneyStudioPass() {
   }, []);
 
   const handlePassMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const bounds = passBoundsRef.current;
     const card = passCardRef.current;
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    if (!bounds || !card) return;
+    const rect = bounds.getBoundingClientRect();
+    const nx = Math.min(0.5, Math.max(-0.5, (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5));
+    const ny = Math.min(0.5, Math.max(-0.5, (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5));
 
-    rotYQuickRef.current?.(nx * 14);
-    rotXQuickRef.current?.(ny * -14);
+    const rx = (ny * -16).toFixed(2);
+    const ry = (nx * 16).toFixed(2);
+    card.style.transform = `perspective(1000px) rotateY(${ry}deg) rotateX(${rx}deg) scale3d(1.015, 1.015, 1.015)`;
+
     if (sheenRef.current) {
       const px = ((nx + 0.5) * 100).toFixed(1);
       const py = ((ny + 0.5) * 100).toFixed(1);
-      sheenRef.current.style.background = `radial-gradient(circle at ${px}% ${py}%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 38%, transparent 72%)`;
+      sheenRef.current.style.background = `radial-gradient(circle at ${px}% ${py}%, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 38%, transparent 72%)`;
     }
     if (holoStripRef.current) {
       const shift = Math.round((nx + ny + 1) * 95);
@@ -101,11 +95,16 @@ export function JourneyStudioPass() {
   };
 
   const handlePassLeave = () => {
-    rotYQuickRef.current?.(0);
-    rotXQuickRef.current?.(0);
+    if (passCardRef.current) {
+      passCardRef.current.style.transform =
+        'perspective(1000px) rotateY(0deg) rotateX(0deg) scale3d(1, 1, 1)';
+    }
     if (sheenRef.current) {
       sheenRef.current.style.background =
         'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.14) 0%, transparent 60%)';
+    }
+    if (holoStripRef.current) {
+      holoStripRef.current.style.backgroundPosition = '0% 25%';
     }
   };
 
@@ -183,12 +182,12 @@ export function JourneyStudioPass() {
           </div>
 
           {/* Right Column (5 Cols): Sticky 3D Holographic Brushed-Titanium Studio Pass */}
-          <div id="studio-pass-sticky" className="lg:col-span-5 lg:sticky lg:top-28">
+          <div id="studio-pass-sticky" ref={passBoundsRef} className="lg:col-span-5 lg:sticky lg:top-28">
             <div
               ref={passCardRef}
               onPointerMove={handlePassMove}
               onPointerLeave={handlePassLeave}
-              className="relative overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#1C1D22] via-[#111215] to-[#090A0C] text-[#F4F0E8] p-6 sm:p-8 shadow-[0_36px_80px_-18px_rgba(20,19,18,0.5),inset_0_1px_0_rgba(255,255,255,0.1)] will-change-transform"
+              className="relative overflow-hidden rounded-2xl border border-white/15 bg-gradient-to-br from-[#1C1D22] via-[#111215] to-[#090A0C] text-[#F4F0E8] p-6 sm:p-8 shadow-[0_36px_80px_-18px_rgba(20,19,18,0.5),inset_0_1px_0_rgba(255,255,255,0.1)] transition-transform duration-150 ease-out will-change-transform"
             >
               {/* Prismatic Holographic Foil Security Edge */}
               <div
@@ -207,7 +206,7 @@ export function JourneyStudioPass() {
               <div
                 ref={sheenRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 transition-[background] duration-150"
+                className="pointer-events-none absolute inset-0"
                 style={{
                   background:
                     'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.14) 0%, transparent 60%)',
