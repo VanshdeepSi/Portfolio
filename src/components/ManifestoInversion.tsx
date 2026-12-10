@@ -48,25 +48,29 @@ export function ManifestoInversion() {
   const sectionRef = useRef<HTMLElement>(null);
   const quoteRef = useRef<HTMLHeadingElement>(null);
   const wordRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const pillarsWrapRef = useRef<HTMLDivElement>(null);
+  const topRuleRef = useRef<HTMLSpanElement>(null);
+  const vDiv1Ref = useRef<HTMLSpanElement>(null);
+  const vDiv2Ref = useRef<HTMLSpanElement>(null);
   const colRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const colBarRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const spotRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
     const section = sectionRef.current;
     const quoteEl = quoteRef.current;
-    if (!section || !quoteEl) return;
+    const pillarsWrap = pillarsWrapRef.current;
+    if (!section || !quoteEl || !pillarsWrap) return;
 
     const mm = gsap.matchMedia();
 
-    const setupWordReveal = (startPos: string, endPos: string, scrubVal: number) => {
+    const setupTimeline = (startPos: string, endPos: string, scrubVal: number, wingOffset: number, useBlur: boolean) => {
       const words = wordRefs.current.filter((w): w is HTMLSpanElement => Boolean(w));
       if (words.length > 0) {
         gsap.fromTo(
           words,
-          { filter: 'blur(4.5px)', opacity: 0.18, y: 12 },
+          useBlur ? { filter: 'blur(4.5px)', opacity: 0.18, y: 12 } : { opacity: 0.16, y: 14 },
           {
-            filter: 'blur(0px)',
+            ...(useBlur ? { filter: 'blur(0px)' } : {}),
             opacity: 1,
             y: 0,
             stagger: 0.04,
@@ -81,48 +85,73 @@ export function ManifestoInversion() {
         );
       }
 
-      const cols = colRefs.current.filter((c): c is HTMLDivElement => Boolean(c));
-      const bars = colBarRefs.current.filter((b): b is HTMLSpanElement => Boolean(b));
-      cols.forEach((col, i) => {
-        gsap.fromTo(
-          col,
-          { y: 20, opacity: 0 },
-          {
-            y: 0,
-            opacity: 1,
-            duration: 0.6,
-            delay: i * 0.08,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: col,
-              start: 'top 88%',
-              once: true,
-            },
-          }
-        );
-        if (bars[i]) {
-          gsap.fromTo(
-            bars[i],
-            { scaleX: 0 },
-            {
-              scaleX: 1,
-              duration: 0.72,
-              delay: i * 0.08 + 0.1,
-              ease: 'power3.out',
-              scrollTrigger: {
-                trigger: col,
-                start: 'top 88%',
-                once: true,
-              },
-            }
-          );
-        }
+      // 3-Column Pillars Symmetrical Converging Choreography
+      const leftCol = colRefs.current[0];
+      const midCol = colRefs.current[1];
+      const rightCol = colRefs.current[2];
+      const topRule = topRuleRef.current;
+      const div1 = vDiv1Ref.current;
+      const div2 = vDiv2Ref.current;
+
+      const convTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: pillarsWrap,
+          start: 'top 90%',
+          end: 'top 58%',
+          scrub: 0.75,
+        },
       });
+
+      if (topRule) {
+        convTl.fromTo(
+          topRule,
+          { scaleX: 0, transformOrigin: 'center center' },
+          { scaleX: 1, ease: 'power2.out', duration: 0.85 },
+          0
+        );
+      }
+
+      if (midCol) {
+        convTl.fromTo(
+          midCol,
+          { x: 0, scale: 0.95, y: 18, opacity: 0.25 },
+          { x: 0, scale: 1, y: 0, opacity: 1, ease: 'power2.out', duration: 0.9 },
+          0
+        );
+      }
+
+      if (leftCol) {
+        convTl.fromTo(
+          leftCol,
+          { x: -wingOffset, opacity: 0 },
+          { x: 0, opacity: 1, ease: 'power3.out', duration: 1 },
+          0.04
+        );
+      }
+
+      if (rightCol) {
+        convTl.fromTo(
+          rightCol,
+          { x: wingOffset, opacity: 0 },
+          { x: 0, opacity: 1, ease: 'power3.out', duration: 1 },
+          0.04
+        );
+      }
+
+      const divs = [div1, div2].filter((d): d is HTMLSpanElement => Boolean(d));
+      if (divs.length > 0) {
+        convTl.fromTo(
+          divs,
+          { scaleY: 0, transformOrigin: 'top center' },
+          { scaleY: 1, ease: 'power2.out', duration: 0.55 },
+          0.45
+        );
+      }
     };
 
-    // Mobile & Desktop: both guarantee 100% sharp resolution by middle / upper-middle of screen
-    mm.add('(max-width: 767px)', () => setupWordReveal('top 86%', 'top 28%', 0.35));
-    mm.add('(min-width: 768px)', () => setupWordReveal('top 84%', 'top 28%', 0.4));
+    // Mobile (< 768px): pure GPU opacity + translateY for locked 120fps touch scrolling; Desktop: blur-to-sharp
+    mm.add('(max-width: 767px)', () => setupTimeline('top 86%', 'top 28%', 0.35, 48, false));
+    mm.add('(min-width: 768px)', () => setupTimeline('top 84%', 'top 28%', 0.4, 140, true));
 
     return () => mm.revert();
   }, []);
@@ -157,11 +186,35 @@ export function ManifestoInversion() {
           ))}
         </h2>
 
-        {/* 3 Sculptural Hairline Architectural Columns with Cursor Spotlight Border Trace */}
-        <div className="mt-16 border-t border-black/15 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-black/15">
+        {/* 3 Converging Architectural Columns with Symmetrical Top Rule & Vertical Hairlines */}
+        <div
+          id="thesis-pillars-grid"
+          ref={pillarsWrapRef}
+          className="relative mt-16 overflow-x-clip grid grid-cols-1 sm:grid-cols-3"
+        >
+          {/* Center-out Top Horizontal Hairline */}
+          <span
+            ref={topRuleRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 inset-x-0 h-[1px] bg-black/15 will-change-transform"
+          />
+
+          {/* Vertical Hairline Dividers (draw downward as outer columns lock) */}
+          <span
+            ref={vDiv1Ref}
+            aria-hidden="true"
+            className="pointer-events-none hidden sm:block absolute top-0 bottom-0 left-1/3 w-[1px] bg-black/15 will-change-transform"
+          />
+          <span
+            ref={vDiv2Ref}
+            aria-hidden="true"
+            className="pointer-events-none hidden sm:block absolute top-0 bottom-0 left-2/3 w-[1px] bg-black/15 will-change-transform"
+          />
+
           {DISCIPLINES.map((col, idx) => (
             <div
               key={col.num}
+              data-pillar-col={idx}
               ref={(el) => {
                 colRefs.current[idx] = el;
               }}
@@ -178,17 +231,8 @@ export function ManifestoInversion() {
                 const spot = spotRefs.current[idx];
                 if (spot) spot.style.opacity = '0';
               }}
-              className="group relative pt-8 pb-6 sm:px-8 first:sm:pl-0 last:sm:pr-0 transition-transform duration-300 hover:-translate-y-1 overflow-hidden"
+              className="group relative pt-8 pb-6 border-b sm:border-b-0 border-black/15 last:border-b-0 sm:px-8 first:sm:pl-0 last:sm:pr-0 transition-transform duration-300 hover:-translate-y-1 overflow-hidden will-change-transform"
             >
-              {/* Left-to-right scroll-drawn accent hairline */}
-              <span
-                ref={(el) => {
-                  colBarRefs.current[idx] = el;
-                }}
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 left-0 right-0 h-[1.5px] bg-[#C83E2B]/65 origin-left"
-                style={{ transform: 'scaleX(0)' }}
-              />
               <div
                 ref={(el) => {
                   spotRefs.current[idx] = el;

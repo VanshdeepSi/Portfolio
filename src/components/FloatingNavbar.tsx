@@ -12,7 +12,7 @@ export interface NavChapter {
 export const NAV_ITEMS: NavChapter[] = [
   { id: 'work', targetId: 'work', label: 'Work' },
   { id: 'archive', targetId: 'archive', label: 'Archive' },
-  { id: 'stack', targetId: 'stack', label: 'Gravity Lab' },
+  { id: 'stack', targetId: 'stack', label: 'Stack' },
   { id: 'journey', targetId: 'journey', label: 'Journey' },
   { id: 'contact', targetId: 'contact', label: 'Contact' },
 ];

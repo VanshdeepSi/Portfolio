@@ -4,7 +4,6 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { PORTFOLIO_DATA, PortfolioProject, ProjectTheme } from '../data/portfolio';
-import { LiquidProjectCanvas } from './LiquidProjectCanvas';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -126,8 +125,14 @@ export function ProjectsCinemaReel({
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
   const mobileSentinelRefs = useRef<(HTMLDivElement | null)[]>([]);
   const mediaWrapRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const mediaSheenRefs = useRef<(HTMLDivElement | null)[]>([]);
   const mediaImgRefs = useRef<(HTMLImageElement | null)[]>([]);
   const cursorBadgeRef = useRef<HTMLDivElement>(null);
+  const cursorInnerRef = useRef<HTMLDivElement>(null);
+  const cursorQuickRef = useRef<{
+    x: ((v: number) => void) | null;
+    y: ((v: number) => void) | null;
+  }>({ x: null, y: null });
 
   // Zero-Allocation Scroll-Reactive Archive Hover Reel Refs
   const archiveSectionRef = useRef<HTMLDivElement>(null);
@@ -169,8 +174,6 @@ export function ProjectsCinemaReel({
   const scrubbingBarRef = useRef(false);
 
   const [xrayMap, setXrayMap] = useState<Record<string, boolean>>({});
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const [cursorVisible, setCursorVisible] = useState(false);
   const [cursorPressed, setCursorPressed] = useState(false);
   const [activeReelIdx, setActiveReelIdx] = useState(0);
   const activeReelIdxRef = useRef(0);
@@ -180,9 +183,34 @@ export function ProjectsCinemaReel({
   const [mobileArchiveIdx, setMobileArchiveIdx] = useState(0);
   const mobileArchiveIdxRef = useRef(0);
 
-  const liquidPointerRef = useRef({ nx: 0.5, ny: 0.5, vel: 0, lastX: 0, lastY: 0 });
-  const cursorTargetRef = useRef({ x: 0, y: 0, cx: 0, cy: 0 });
   const worksVisibleRef = useRef(false);
+
+  const snapOpenInspectCursor = useCallback((clientX: number, clientY: number) => {
+    const badge = cursorBadgeRef.current;
+    const inner = cursorInnerRef.current;
+    if (badge) {
+      gsap.set(badge, { x: clientX, y: clientY, xPercent: -50, yPercent: -50 });
+    }
+    if (inner) {
+      gsap.fromTo(
+        inner,
+        { scale: 0, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 0.2, ease: 'power3.out', overwrite: 'auto' }
+      );
+    }
+  }, []);
+
+  const moveInspectCursor = useCallback((clientX: number, clientY: number) => {
+    cursorQuickRef.current.x?.(clientX);
+    cursorQuickRef.current.y?.(clientY);
+  }, []);
+
+  const closeInspectCursor = useCallback(() => {
+    const inner = cursorInnerRef.current;
+    if (inner) {
+      gsap.to(inner, { scale: 0, opacity: 0, duration: 0.16, ease: 'power2.in', overwrite: 'auto' });
+    }
+  }, []);
 
   const activeProject = FEATURED_PROJECTS[activeReelIdx] ?? FEATURED_PROJECTS[0];
   const activeTheme = activeProject.theme;
@@ -199,7 +227,7 @@ export function ProjectsCinemaReel({
   useEffect(() => {
     modalOpenRef.current = modalOpen;
     if (modalOpen) {
-      setCursorVisible(false);
+      closeInspectCursor();
       // Force hide Archive preview cleanly when a case modal opens
       if (activeArchiveIdxRef.current !== -1) {
         activeArchiveIdxRef.current = -1;
@@ -224,28 +252,14 @@ export function ProjectsCinemaReel({
     onActiveThemeChange?.(activeTheme);
   }, [activeTheme, onActiveThemeChange]);
 
-  // Preload & Async-Decode All Archive Images After Idle (Zero Main-Thread Decode Stutters)
+  // Eagerly Pre-Decode All Project Images Immediately After Mount (Zero Black Flash Mid-Scroll)
   useEffect(() => {
-    const decodeAll = () => {
-      PORTFOLIO_DATA.projects.forEach((p) => {
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = p.image;
-        img.decode?.().catch(() => {});
-      });
-    };
-
-    const w = window as unknown as {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(decodeAll, { timeout: 2600 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const tid = window.setTimeout(decodeAll, 2100);
-    return () => window.clearTimeout(tid);
+    PORTFOLIO_DATA.projects.forEach((p) => {
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = p.image;
+      img.decode?.().catch(() => {});
+    });
   }, []);
 
   // Pinned Horizontal Cinema Showcase on Desktop (>= 1024px)
@@ -268,6 +282,7 @@ export function ProjectsCinemaReel({
           end: () => `+=${Math.max(1600, getDistance() * 1.15)}`,
           pin: true,
           anticipatePin: 1,
+          fastScrollEnd: true,
           scrub: true,
           invalidateOnRefresh: true,
           onUpdate: (self) => {
@@ -539,16 +554,29 @@ export function ProjectsCinemaReel({
         syncHoverFromPointer();
       }
 
-      // Mobile (< 1024px) Selected Works Live 01 / 06 Counter + Selected Archive Spotlight
+      // Mobile (< 1024px) Selected Works Live 01 / 06 Counter (Center-Distance Across Natural Slots) + Selected Archive Spotlight
       if (window.innerWidth < 1024) {
-        const anchorY = 250;
-        let nextMCard = 0;
+        const targetCenterY = window.innerHeight * 0.48;
+        let nextMCard = activeReelIdxRef.current;
+        let bestCardDist = Infinity;
+
         mobileSentinelRefs.current.forEach((sent, idx) => {
           if (!sent) return;
-          if (sent.getBoundingClientRect().top <= anchorY) {
+          const cardH = cardRefs.current[idx]?.offsetHeight ?? 320;
+          const slotCenterY = sent.getBoundingClientRect().top + cardH * 0.5;
+          const dist = Math.abs(slotCenterY - targetCenterY);
+          if (dist < bestCardDist) {
+            bestCardDist = dist;
             nextMCard = idx;
           }
         });
+
+        // If user has scrolled to the end of Selected Works, lock cleanly to final card 06 / 06
+        const lastSent = mobileSentinelRefs.current[FEATURED_PROJECTS.length - 1];
+        if (lastSent && lastSent.getBoundingClientRect().top <= targetCenterY) {
+          nextMCard = FEATURED_PROJECTS.length - 1;
+        }
+
         if (nextMCard !== activeReelIdxRef.current) {
           activeReelIdxRef.current = nextMCard;
           setActiveReelIdx(nextMCard);
@@ -588,14 +616,29 @@ export function ProjectsCinemaReel({
     };
   }, [subscribeScroll, syncHoverFromPointer, applyArchiveIndex]);
 
-  // Viewport-Gated Velocity Bend + Works Cursor Inspect Badge
+  // Viewport-Gated Velocity Bend + Razor-Snappy Works Inspect Cursor (0.12s quickTo)
   useEffect(() => {
+    if (cursorBadgeRef.current) {
+      gsap.set(cursorBadgeRef.current, { xPercent: -50, yPercent: -50 });
+      cursorQuickRef.current.x = gsap.quickTo(cursorBadgeRef.current, 'x', {
+        duration: 0.12,
+        ease: 'power3.out',
+      });
+      cursorQuickRef.current.y = gsap.quickTo(cursorBadgeRef.current, 'y', {
+        duration: 0.12,
+        ease: 'power3.out',
+      });
+    }
+    if (cursorInnerRef.current) {
+      gsap.set(cursorInnerRef.current, { scale: 0, opacity: 0 });
+    }
+
     let ioWorks: IntersectionObserver | null = null;
     if (pinSectionRef.current && 'IntersectionObserver' in window) {
       ioWorks = new IntersectionObserver(
         (entries) => {
           worksVisibleRef.current = entries[0]?.isIntersecting ?? false;
-          if (!worksVisibleRef.current) setCursorVisible(false);
+          if (!worksVisibleRef.current) closeInspectCursor();
         },
         { rootMargin: '150px 0px', threshold: 0.01 }
       );
@@ -630,19 +673,10 @@ export function ProjectsCinemaReel({
           }
         });
       }
-
-      const c = cursorTargetRef.current;
-      c.cx += (c.x - c.cx) * 0.22;
-      c.cy += (c.y - c.cy) * 0.22;
-      if (cursorBadgeRef.current) {
-        cursorBadgeRef.current.style.transform = `translate3d(${(c.cx + 16).toFixed(1)}px, ${(c.cy - 20).toFixed(1)}px, 0)`;
-      }
-
-      liquidPointerRef.current.vel *= 0.88;
     };
 
     rafId = requestAnimationFrame(tick);
-    const hideOnBlur = () => setCursorVisible(false);
+    const hideOnBlur = () => closeInspectCursor();
     window.addEventListener('blur', hideOnBlur);
 
     return () => {
@@ -650,7 +684,7 @@ export function ProjectsCinemaReel({
       cancelAnimationFrame(rafId);
       window.removeEventListener('blur', hideOnBlur);
     };
-  }, [velocityRef]);
+  }, [velocityRef, closeInspectCursor]);
 
   const toggleXray = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -689,26 +723,29 @@ export function ProjectsCinemaReel({
 
   return (
     <section id="work" className="relative">
-      {/* Portal-Mounted Fluid Cursor Inspect Badge */}
+      {/* Portal-Mounted Razor-Snappy Fluid Cursor Inspect Badge */}
       {typeof document !== 'undefined' &&
         createPortal(
           <div className="pointer-events-none fixed inset-0 z-[120] hidden lg:block">
             <div
-              id="work-inspect-cursor"
               ref={cursorBadgeRef}
               aria-hidden="true"
-              className={`inline-flex items-center gap-1.5 rounded-full backdrop-blur-md border px-3.5 py-1.5 text-xs font-medium shadow-xl transition-[opacity,transform] duration-150 ${
-                cursorVisible ? 'opacity-100' : 'opacity-0'
-              }`}
-              style={{
-                backgroundColor: `${activeTheme.accent}E6`,
-                borderColor: 'rgba(255,255,255,0.35)',
-                color: '#FFFFFF',
-                scale: cursorPressed ? '0.88' : '1',
-              }}
+              className="fixed top-0 left-0 will-change-transform"
             >
-              <span>Inspect</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <div
+                id="work-inspect-cursor"
+                ref={cursorInnerRef}
+                className="inline-flex items-center gap-1.5 rounded-full backdrop-blur-md border px-3.5 py-1.5 text-xs font-medium shadow-xl will-change-transform"
+                style={{
+                  backgroundColor: `${activeTheme.accent}E6`,
+                  borderColor: 'rgba(255,255,255,0.35)',
+                  color: '#FFFFFF',
+                  transform: cursorPressed ? 'scale(0.88)' : undefined,
+                }}
+              >
+                <span>Inspect</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </div>
             </div>
           </div>,
           document.body
@@ -720,7 +757,7 @@ export function ProjectsCinemaReel({
       <div
         id="selected-builds-stage"
         ref={pinSectionRef}
-        className="relative lg:h-dvh lg:flex lg:flex-col lg:justify-between overflow-x-clip lg:overflow-hidden pt-[72px] md:pt-20 pb-10 lg:pb-5"
+        className="relative lg:h-[100dvh] lg:flex lg:flex-col lg:justify-between overflow-x-clip lg:overflow-hidden pt-[72px] md:pt-20 pb-10 lg:pb-5"
         style={{ backgroundColor: FEATURED_PROJECTS[0]?.theme.bg ?? '#EFECE4', color: fgPrimary }}
       >
         {/* Dedicated Hardware-Accelerated Ambient Color Planes (Opacity Crossfade Only) */}
@@ -728,7 +765,7 @@ export function ProjectsCinemaReel({
           <div
             key={proj.id}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 transition-opacity duration-700 ease-out will-change-[opacity]"
+            className="pointer-events-none absolute inset-0 transition-opacity duration-500 ease-out will-change-[opacity]"
             style={{
               backgroundColor: isDesktop
                 ? proj.theme.bg
@@ -768,10 +805,6 @@ export function ProjectsCinemaReel({
         <div className="relative z-10 lg:flex-1 lg:min-h-0 lg:flex lg:items-center mt-4 lg:mt-0">
           <div
             ref={trackRef}
-            onMouseMove={(e) => {
-              cursorTargetRef.current.x = e.clientX;
-              cursorTargetRef.current.y = e.clientY;
-            }}
             onMouseDown={() => setCursorPressed(true)}
             onMouseUp={() => setCursorPressed(false)}
             className="flex flex-col lg:flex-row gap-8 lg:gap-16 px-4 sm:px-6 md:px-14 lg:pl-[max(3.5rem,7vw)] lg:pr-24 lg:h-full lg:max-h-[min(560px,calc(100dvh-215px))] lg:w-max items-stretch"
@@ -781,7 +814,6 @@ export function ProjectsCinemaReel({
               const isCentered = idx === activeReelIdx;
               const isHighlighted =
                 highlightedLibrary && project.libraries.includes(highlightedLibrary);
-              const isMediaHovered = hoveredIdx === idx && !isXray;
               const slideTheme = project.theme;
               const mobPalette = getMobileChromaticCard(project.id, slideTheme);
               const slideLight = isDesktop ? slideTheme.polarity === 'light' : mobPalette.isLight;
@@ -833,59 +865,86 @@ export function ProjectsCinemaReel({
                       isCentered ? 'lg:opacity-100' : 'lg:opacity-55'
                     }`}
                   >
-                  {/* Sculpted 3D-Tilt & WebGL Refraction Frame */}
+                  {/* Pure 60fps GPU-Composited 3D Tilt + Inner Depth Glide + Specular Glass Frame */}
                   <div
                     ref={(el) => {
                       mediaWrapRefs.current[idx] = el;
                     }}
-                    onMouseEnter={() => {
-                      setCursorVisible(true);
-                      setHoveredIdx(idx);
+                    onPointerEnter={(e) => {
+                      if (e.pointerType !== 'touch') {
+                        snapOpenInspectCursor(e.clientX, e.clientY);
+                      }
                     }}
-                    onMouseLeave={() => {
-                      setCursorVisible(false);
-                      setHoveredIdx((prev) => (prev === idx ? null : prev));
+                    onPointerLeave={() => {
+                      closeInspectCursor();
                       const wrap = mediaWrapRefs.current[idx];
                       if (wrap) {
                         wrap.style.transform = 'perspective(1100px) rotateX(0deg) rotateY(0deg)';
                       }
+                      const sheen = mediaSheenRefs.current[idx];
+                      if (sheen) {
+                        sheen.style.opacity = '0';
+                      }
                     }}
-                    onMouseMove={(e) => {
+                    onPointerMove={(e) => {
+                      if (e.pointerType !== 'touch') {
+                        moveInspectCursor(e.clientX, e.clientY);
+                      }
                       const r = e.currentTarget.getBoundingClientRect();
                       const nx = (e.clientX - r.left) / Math.max(1, r.width);
                       const ny = (e.clientY - r.top) / Math.max(1, r.height);
-                      const dx = nx - liquidPointerRef.current.lastX;
-                      const dy = ny - liquidPointerRef.current.lastY;
-                      liquidPointerRef.current.lastX = nx;
-                      liquidPointerRef.current.lastY = ny;
-                      liquidPointerRef.current.nx = nx;
-                      liquidPointerRef.current.ny = ny;
-                      liquidPointerRef.current.vel = Math.min(1.5, Math.hypot(dx, dy) * 35);
 
-                      e.currentTarget.style.transform = `perspective(1100px) rotateY(${((nx - 0.5) * 6).toFixed(2)}deg) rotateX(${((ny - 0.5) * -6).toFixed(2)}deg)`;
+                      e.currentTarget.style.transform = `perspective(1100px) rotateY(${((nx - 0.5) * 7).toFixed(2)}deg) rotateX(${((ny - 0.5) * -7).toFixed(2)}deg)`;
+                      const sheen = mediaSheenRefs.current[idx];
+                      if (sheen && !isXray) {
+                        sheen.style.opacity = '1';
+                        sheen.style.background = `radial-gradient(420px circle at ${(nx * 100).toFixed(1)}% ${(ny * 100).toFixed(1)}%, rgba(255,255,255,0.16), transparent 62%)`;
+                      }
                     }}
-                    className={`relative flex-1 min-h-[160px] max-h-[48vh] mb-4 rounded-sm overflow-hidden bg-black/20 transition-transform duration-200 ease-out will-change-transform ${
+                    style={
+                      project.id === 'the-mentalist'
+                        ? {
+                            background:
+                              'radial-gradient(ellipse 85% 75% at 50% 45%, rgba(56,189,248,0.16), #0E151E 75%)',
+                            boxShadow: '0 22px 60px rgba(56, 189, 248, 0.10)',
+                          }
+                        : undefined
+                    }
+                    className={`group/media relative flex-1 min-h-[160px] max-h-[48vh] mb-4 rounded-xl overflow-hidden bg-black/20 transform-gpu transition-transform duration-200 ease-out will-change-transform ${
+                      slideLight
+                        ? ''
+                        : project.id === 'the-mentalist'
+                          ? 'ring-1 ring-[#38BDF8]/30'
+                          : 'ring-1 ring-white/10'
+                    } ${
                       isHighlighted ? 'ring-2 ring-[#C83E2B]' : ''
                     }`}
                   >
-                    <img
-                      ref={(el) => {
-                        mediaImgRefs.current[idx] = el;
-                      }}
-                      src={project.image}
-                      alt={project.title}
-                      decoding="async"
-                      className={`h-full w-full object-cover object-top transition-opacity duration-300 will-change-transform ${
-                        isXray ? 'opacity-10 blur-sm' : 'opacity-100'
-                      }`}
-                    />
-
-                    {isMediaHovered && (
-                      <LiquidProjectCanvas
-                        imageSrc={project.image}
-                        pointerPosRef={liquidPointerRef}
+                    <div className="h-full w-full transform-gpu transition-transform duration-[450ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/media:scale-[1.035] will-change-transform">
+                      <img
+                        ref={(el) => {
+                          mediaImgRefs.current[idx] = el;
+                        }}
+                        src={project.image}
+                        alt={project.title}
+                        loading="eager"
+                        decoding="async"
+                        className={`h-full w-full object-cover object-top transition-opacity duration-300 will-change-transform ${
+                          project.id === 'the-mentalist' ? 'brightness-[1.22] contrast-[1.08]' : ''
+                        } ${
+                          isXray ? 'opacity-10 blur-sm' : 'opacity-100'
+                        }`}
                       />
-                    )}
+                    </div>
+
+                    {/* Sleek Subtle Diagonal Specular Glass Sweep (100% GPU opacity) */}
+                    <div
+                      ref={(el) => {
+                        mediaSheenRefs.current[idx] = el;
+                      }}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300"
+                    />
 
                     {/* Animated 3-Layer SVG System Architecture Blueprint Peel */}
                     <div

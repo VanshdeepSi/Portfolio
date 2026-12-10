@@ -21,6 +21,21 @@ const MATRIX_FILTER_TABS: Array<{ id: 'ALL' | SkillCategory; label: string }> = 
   { id: 'ALL', label: 'All' },
 ];
 
+interface DeckCardSpec {
+  id: string;
+  idx: string;
+  title: string;
+  subtitle: string;
+  bgClass: string;
+  textClass: string;
+  chipClass: string;
+  borderClass: string;
+  baseRotate: number;
+  baseY: number;
+  baseX: number;
+  skills: SkillLibraryItem[];
+}
+
 function getTokenStyle(category: SkillCategory, idx: number, isSelected: boolean): string {
   const shape =
     idx % 3 === 0 ? 'rounded-full' : idx % 3 === 1 ? 'rounded-2xl' : 'rounded-xl';
@@ -55,6 +70,7 @@ const BANDS: SkillCategory[] = [
 ];
 
 export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange }: Props) {
+  const deckWrapRef = useRef<HTMLDivElement>(null);
   const chamberRef = useRef<HTMLDivElement>(null);
   const capsuleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -64,11 +80,99 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
   const pointerChamberRef = useRef({ x: 0, y: 0, vx: 0, vy: 0, inside: false });
   const pointerDownPosRef = useRef({ x: 0, y: 0 });
 
-  const [viewMode, setViewMode] = useState<'physics' | 'matrix'>('physics');
+  const [viewMode, setViewMode] = useState<'deck' | 'physics' | 'matrix'>('deck');
+  const [hoveredCardIdx, setHoveredCardIdx] = useState<number | null>(null);
+  const [mobileDeckIdx, setMobileDeckIdx] = useState(0);
+  const mobileDeckTrackRef = useRef<HTMLDivElement>(null);
   const [mobileMatrixBand, setMobileMatrixBand] = useState<'ALL' | SkillCategory>('Frontend & Motion');
   const [zeroG, setZeroG] = useState(false);
   const [selectedSkill, setSelectedSkill] = useState<SkillLibraryItem | null>(null);
   const [dropSeed, setDropSeed] = useState(0);
+
+  // 5 V1-Harmonized Material Cards: Matte Obsidian, Brushed Alabaster Paper, Vermilion-Crimson Keystone, Pine Slate, Dark Graphite
+  const deckCards: DeckCardSpec[] = useMemo(() => {
+    const all = PORTFOLIO_DATA.skillsAndLibraries;
+    const cloudIds = new Set(['cloudflare', 'turso', 'supabase']);
+    const toolingIds = new Set(['whatsapp', 'playwright', 'git']);
+
+    return [
+      {
+        id: 'frontend',
+        idx: '01',
+        title: 'Frontend & Motion',
+        subtitle: 'Interactive interfaces & shaders',
+        bgClass: 'bg-[#121316]',
+        textClass: 'text-[#F4F0E8]',
+        chipClass:
+          'bg-[#F4F0E8]/10 text-[#F4F0E8] border-white/15 hover:bg-[#C83E2B] hover:border-[#C83E2B]',
+        borderClass: 'border-white/12',
+        baseRotate: -14,
+        baseY: 38,
+        baseX: -288,
+        skills: all.filter((s) => s.category === 'Frontend & Motion'),
+      },
+      {
+        id: 'languages',
+        idx: '02',
+        title: 'Languages & Core',
+        subtitle: 'Typed foundations & spatial engines',
+        bgClass: 'bg-[#FAF8F3]',
+        textClass: 'text-[#141312]',
+        chipClass:
+          'bg-[#141312]/[0.05] text-[#141312] border-black/15 hover:bg-[#C83E2B] hover:text-[#FAF6F0] hover:border-[#C83E2B]',
+        borderClass: 'border-black/15',
+        baseRotate: -7,
+        baseY: 14,
+        baseX: -144,
+        skills: all.filter((s) => s.category === 'Languages & Core'),
+      },
+      {
+        id: 'ai',
+        idx: '03',
+        title: 'Applied AI & ML',
+        subtitle: 'Vision pipelines & risk scoring',
+        bgClass: 'bg-[#C43D2B]',
+        textClass: 'text-[#FAF6F0]',
+        chipClass:
+          'bg-[#08080A]/20 text-[#FAF6F0] border-white/25 hover:bg-[#08080A] hover:border-[#08080A]',
+        borderClass: 'border-white/20',
+        baseRotate: 0,
+        baseY: 0,
+        baseX: 0,
+        skills: all.filter((s) => s.category === 'Applied AI'),
+      },
+      {
+        id: 'cloud',
+        idx: '04',
+        title: 'Cloud & Edge',
+        subtitle: 'Workers, edge SQLite & Postgres',
+        bgClass: 'bg-[#122622]',
+        textClass: 'text-[#E6F2EE]',
+        chipClass:
+          'bg-[#E6F2EE]/10 text-[#E6F2EE] border-[#E6F2EE]/20 hover:bg-[#C83E2B] hover:border-[#C83E2B]',
+        borderClass: 'border-[#2C6B5D]/45',
+        baseRotate: 7,
+        baseY: 14,
+        baseX: 144,
+        skills: all.filter((s) => cloudIds.has(s.id)),
+      },
+      {
+        id: 'tooling',
+        idx: '05',
+        title: 'Systems & Tooling',
+        subtitle: 'Automation, alerts & CI',
+        bgClass: 'bg-[#1C1D22]',
+        textClass: 'text-[#F4F0E8]',
+        chipClass:
+          'bg-[#F4F0E8]/10 text-[#F4F0E8] border-white/15 hover:bg-[#C83E2B] hover:border-[#C83E2B]',
+        borderClass: 'border-white/15',
+        baseRotate: 14,
+        baseY: 38,
+        baseX: 288,
+        skills: all.filter((s) => toolingIds.has(s.id)),
+      },
+    ];
+  }, []);
 
   useEffect(() => {
     onSelectLibrary(selectedSkill?.name ?? null);
@@ -78,11 +182,61 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
     const id = window.setTimeout(() => {
       ScrollTrigger.refresh();
       onLayoutChange?.();
-    }, 60);
+    }, 65);
     return () => window.clearTimeout(id);
   }, [viewMode, mobileMatrixBand, selectedSkill?.id, onLayoutChange]);
 
-  // Full-Bleed Architectural Obsidian 2D Matter.js Physics Chamber
+  // Mode 1: Scroll-Scrubbed 3D Fanned Card Arc
+  useEffect(() => {
+    if (viewMode !== 'deck') return;
+    const wrap = deckWrapRef.current;
+    if (!wrap) return;
+
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 768px)', () => {
+      const scrollCards = wrap.querySelectorAll<HTMLElement>('[data-fan-scroll]');
+
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: wrap,
+          start: 'top 86%',
+          end: 'top 28%',
+          scrub: 0.45,
+        },
+      });
+
+      scrollCards.forEach((el, i) => {
+        const spec = deckCards[i];
+        if (!spec) return;
+        const isCenter = i === 2;
+        gsap.set(el, {
+          x: 0,
+          y: isCenter ? 84 : 98,
+          rotate: 0,
+          scale: isCenter ? 0.9 : 0.85,
+          opacity: isCenter ? 1 : 0,
+        });
+
+        tl.to(
+          el,
+          {
+            x: spec.baseX,
+            y: spec.baseY,
+            rotate: spec.baseRotate,
+            scale: 1,
+            opacity: 1,
+            ease: 'power2.out',
+            duration: 1,
+          },
+          isCenter ? 0 : 0.14 + Math.abs(i - 2) * 0.06
+        );
+      });
+    });
+
+    return () => mm.revert();
+  }, [viewMode, deckCards]);
+
+  // Mode 2: Full-Bleed Architectural Obsidian 2D Matter.js Physics Theater
   useEffect(() => {
     if (viewMode !== 'physics') return;
     const chamber = chamberRef.current;
@@ -214,7 +368,6 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
       const dt = Math.min(32, now - lastTime);
       lastTime = now;
 
-      // Cursor Wind Ripple Impulse (Wakes Sleeping Bodies Nearby)
       const cp = pointerChamberRef.current;
       if (cp.inside && (!mouseConstraint || !mouseConstraint.body)) {
         const speed = Math.hypot(cp.vx, cp.vy);
@@ -332,48 +485,56 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
   return (
     <section
       id="stack"
-      className="section-contain relative bg-[#ECE7DE] text-[#141312] pt-24 md:pt-28 pb-24 sm:pb-28 scroll-mt-24"
+      className="section-contain relative bg-[#ECE7DE] text-[#141312] pt-28 md:pt-32 pb-16 sm:pb-24 overflow-x-clip scroll-mt-24"
     >
       <div className="mx-auto max-w-[1440px] px-6 md:px-14 lg:pr-24 space-y-8">
-        {/* Clean Editorial Header + Sleek Minimal Glass Controls */}
+        {/* Clean Editorial Header + 3-Mode Segmented Controls */}
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="space-y-1.5">
             <h2 className="font-serif text-4xl sm:text-5xl tracking-[-0.02em] text-[#141312]">
-              The Gravity Lab
+              Craft &amp; Stack
             </h2>
             <p className="text-sm text-[#5C5852]">
-              Grab, fling, burst, or click any token to trace shipped projects.
+              {viewMode === 'deck'
+                ? 'Hover a discipline card or click any tool below to inspect shipped builds.'
+                : viewMode === 'physics'
+                  ? 'Grab, fling, burst, or click any token to trace shipped projects.'
+                  : 'Tap any technology row to inspect matching production builds.'}
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 text-xs font-medium w-full sm:w-auto">
-            <div className="inline-flex w-full sm:w-auto rounded-full bg-[#DED8CC] p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('physics');
-                }}
-                className={`flex-1 sm:flex-initial rounded-full px-4 py-1.5 transition-colors ${
-                  viewMode === 'physics'
-                    ? 'bg-[#141312] text-[#F5F2EB]'
-                    : 'text-[#5C5852] hover:text-[#141312]'
-                }`}
-              >
-                Physics
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setViewMode('matrix');
-                }}
-                className={`flex-1 sm:flex-initial rounded-full px-4 py-1.5 transition-colors ${
-                  viewMode === 'matrix'
-                    ? 'bg-[#141312] text-[#F5F2EB]'
-                    : 'text-[#5C5852] hover:text-[#141312]'
-                }`}
-              >
-                Matrix
-              </button>
+            <div
+              role="group"
+              aria-label="Stack inspection mode"
+              className="inline-flex w-full sm:w-auto rounded-full bg-[#DED8CC] p-1"
+            >
+              {(
+                [
+                  { id: 'deck', label: 'Stack Deck' },
+                  { id: 'physics', label: 'Gravity Lab' },
+                  { id: 'matrix', label: 'Matrix' },
+                ] as const
+              ).map((tab) => {
+                const active = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    id={`stack-mode-${tab.id}`}
+                    type="button"
+                    onClick={() => {
+                      setViewMode(tab.id);
+                    }}
+                    className={`flex-1 sm:flex-initial whitespace-nowrap rounded-full px-3.5 sm:px-4 py-1.5 transition-colors ${
+                      active
+                        ? 'bg-[#121316] text-[#F4F0E8]'
+                        : 'text-[#5C5852] hover:text-[#141312]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
             {viewMode === 'physics' && (
@@ -383,10 +544,10 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
                   onClick={() => {
                     setZeroG((z) => !z);
                   }}
-                  className={`rounded-full px-3 sm:px-4 py-1.5 text-center whitespace-nowrap transition-colors ${
+                  className={`rounded-full px-3 sm:px-4 py-1.5 text-center whitespace-nowrap border transition-colors ${
                     zeroG
-                      ? 'bg-[#C83E2B] text-[#FAF6F0]'
-                      : 'bg-[#F5F2EB] text-[#141312] hover:bg-[#141312] hover:text-[#F5F2EB]'
+                      ? 'bg-[#C83E2B] text-[#FAF6F0] border-[#C83E2B]'
+                      : 'border-black/15 bg-transparent text-[#141312] hover:bg-black/5'
                   }`}
                 >
                   Zero-G {zeroG ? 'on' : 'off'}
@@ -394,7 +555,7 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
                 <button
                   type="button"
                   onClick={fireBurst}
-                  className="rounded-full bg-[#F5F2EB] text-[#141312] px-3 sm:px-4 py-1.5 text-center whitespace-nowrap hover:bg-[#C83E2B] hover:text-[#FAF6F0] transition-colors"
+                  className="rounded-full border border-black/15 bg-transparent text-[#141312] px-3 sm:px-4 py-1.5 text-center whitespace-nowrap hover:bg-black/5 transition-colors"
                 >
                   Burst
                 </button>
@@ -403,7 +564,7 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
                   onClick={() => {
                     setDropSeed((s) => s + 1);
                   }}
-                  className="rounded-full bg-[#F5F2EB] text-[#141312] px-3 sm:px-4 py-1.5 text-center whitespace-nowrap hover:bg-[#141312] hover:text-[#F5F2EB] transition-colors"
+                  className="rounded-full border border-black/15 bg-transparent text-[#141312] px-3 sm:px-4 py-1.5 text-center whitespace-nowrap hover:bg-black/5 transition-colors"
                 >
                   Re-Drop
                 </button>
@@ -412,8 +573,181 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
           </div>
         </div>
 
-        {/* FULL-BLEED ARCHITECTURAL OBSIDIAN PHYSICS THEATER (pan-y scroll safe on mobile) */}
-        {viewMode === 'physics' ? (
+        {/* MODE 1 (DEFAULT): Scroll-Driven Rising & Fanning 3D Card Arc */}
+        {viewMode === 'deck' && (
+          <div id="stack-deck-stage">
+            <div
+              id="fanned-arc-stage"
+              ref={deckWrapRef}
+              className="hidden md:flex relative h-[440px] lg:h-[470px] items-center justify-center select-none"
+            >
+              {deckCards.map((card, i) => {
+                const isFocused = hoveredCardIdx === i;
+                let hoverX = 0;
+                let hoverY = 0;
+                let hoverRot = 0;
+                let hoverScale = 1;
+                let z = i === 2 ? 30 : 15 + i;
+
+                if (hoveredCardIdx !== null) {
+                  if (isFocused) {
+                    hoverY = -26;
+                    hoverRot = -card.baseRotate;
+                    hoverScale = 1.06;
+                    z = 40;
+                  } else {
+                    const dir = i < hoveredCardIdx ? -1 : 1;
+                    hoverX = dir * 22;
+                    hoverY = 8;
+                    hoverScale = 0.98;
+                  }
+                }
+
+                return (
+                  <div
+                    key={card.id}
+                    data-fan-scroll={card.id}
+                    style={{ zIndex: z }}
+                    className="absolute will-change-transform"
+                  >
+                    <div
+                      data-fan-hover={card.id}
+                      onMouseEnter={() => setHoveredCardIdx(i)}
+                      onMouseLeave={() => setHoveredCardIdx(null)}
+                      style={{
+                        transform: `translate3d(${hoverX}px, ${hoverY}px, 0) rotate(${hoverRot}deg) scale(${hoverScale})`,
+                      }}
+                      className={`w-[238px] lg:w-[264px] h-[350px] lg:h-[380px] rounded-2xl border p-6 flex flex-col justify-between shadow-[0_24px_54px_rgba(20,19,18,0.16)] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer will-change-transform ${card.bgClass} ${card.textClass} ${card.borderClass}`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] tracking-[0.06em] uppercase opacity-65 tabular-nums">
+                          <span>{card.idx}</span>
+                          <span>{card.skills.length} Tools</span>
+                        </div>
+                        <h3 className="mt-3 font-serif text-2xl lg:text-[26px] leading-[1.08] tracking-[-0.02em]">
+                          {card.title}
+                        </h3>
+                        <p className="mt-1.5 text-xs opacity-75">{card.subtitle}</p>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {card.skills.map((skill) => {
+                          const isPicked = selectedSkill?.id === skill.id;
+                          return (
+                            <button
+                              key={skill.id}
+                              type="button"
+                              data-deck-chip={skill.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedSkill(isPicked ? null : skill);
+                              }}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                                isPicked
+                                  ? 'bg-[#F4F0E8] text-[#141312] border-[#141312] ring-1 ring-white/40 font-semibold'
+                                  : card.chipClass
+                              }`}
+                            >
+                              <TechIcon iconKey={skill.iconKey} className="w-3.5 h-3.5 shrink-0" />
+                              <span>{skill.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Mobile Horizontal Snap-Swipe Stack Carousel + Pagination Dots (Zero Dead Gap) */}
+            <div className="md:hidden space-y-3">
+              <div
+                ref={mobileDeckTrackRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  const cardW = Math.min(el.clientWidth * 0.8, 300) + 16;
+                  const idx = Math.min(
+                    deckCards.length - 1,
+                    Math.max(0, Math.round(el.scrollLeft / Math.max(1, cardW)))
+                  );
+                  if (idx !== mobileDeckIdx) setMobileDeckIdx(idx);
+                }}
+                className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-6 px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {deckCards.map((card) => (
+                  <div
+                    key={card.id}
+                    className={`snap-center shrink-0 w-[80vw] max-w-[300px] min-h-[260px] rounded-2xl border p-5 flex flex-col justify-between shadow-[0_14px_34px_rgba(20,19,18,0.12)] ${card.bgClass} ${card.textClass} ${card.borderClass}`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] tracking-[0.06em] uppercase opacity-65 tabular-nums">
+                        <span>{card.idx}</span>
+                        <span>{card.skills.length} Tools</span>
+                      </div>
+                      <h3 className="mt-2 font-serif text-2xl leading-tight">{card.title}</h3>
+                      <p className="mt-1 text-xs opacity-75">{card.subtitle}</p>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-1.5">
+                      {card.skills.map((skill) => {
+                        const isPicked = selectedSkill?.id === skill.id;
+                        return (
+                          <button
+                            key={skill.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedSkill(isPicked ? null : skill);
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                              isPicked
+                                ? 'bg-[#F4F0E8] text-[#141312] border-[#141312] font-semibold'
+                                : card.chipClass
+                            }`}
+                          >
+                            <TechIcon iconKey={skill.iconKey} className="w-3.5 h-3.5 shrink-0" />
+                            <span>{skill.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-1.5">
+                  {deckCards.map((card, i) => (
+                    <button
+                      key={card.id}
+                      type="button"
+                      aria-label={`View ${card.title} card`}
+                      onClick={() => {
+                        const track = mobileDeckTrackRef.current;
+                        if (track) {
+                          const step = Math.min(track.clientWidth * 0.8, 300) + 16;
+                          track.scrollTo({ left: i * step, behavior: 'smooth' });
+                          setMobileDeckIdx(i);
+                        }
+                      }}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        i === mobileDeckIdx
+                          ? 'w-5 bg-[#C83E2B]'
+                          : 'w-1.5 bg-black/20 hover:bg-black/40'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className="text-[11px] tabular-nums text-[#5C5852]">
+                  {mobileDeckIdx + 1} / {deckCards.length} · Swipe
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODE 2: ARCHITECTURAL OBSIDIAN PHYSICS THEATER (pan-y scroll safe on mobile) */}
+        {viewMode === 'physics' && (
           <div
             id="gravity-physics-stage"
             ref={chamberRef}
@@ -437,13 +771,11 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
                 'radial-gradient(ellipse 65% 60% at 50% 40%, rgba(244,240,232,0.06), transparent 72%)',
             }}
           >
-            {/* Subtle Architectural Corner Crosshairs */}
             <span aria-hidden="true" className="pointer-events-none absolute top-4 left-4 h-3.5 w-3.5 border-l border-t border-white/20" />
             <span aria-hidden="true" className="pointer-events-none absolute top-4 right-4 h-3.5 w-3.5 border-r border-t border-white/20" />
             <span aria-hidden="true" className="pointer-events-none absolute bottom-4 left-4 h-3.5 w-3.5 border-l border-b border-white/20" />
             <span aria-hidden="true" className="pointer-events-none absolute bottom-4 right-4 h-3.5 w-3.5 border-r border-b border-white/20" />
 
-            {/* Quiet Monumental Upper Chamber Watermark */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-10 sm:top-12 flex justify-center select-none"
@@ -497,10 +829,11 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
               );
             })}
           </div>
-        ) : (
-          /* Recruiter Spec Matrix: Compact Filter + Inline Accordion on Mobile / 4-Column Grid on Desktop */
+        )}
+
+        {/* MODE 3: RECRUITER SPEC MATRIX */}
+        {viewMode === 'matrix' && (
           <div id="gravity-matrix-stage" className="space-y-4">
-            {/* Mobile Compact Single-Line Category Filter Tabs */}
             <div className="flex md:hidden flex-nowrap items-center gap-1.5 overflow-x-auto pb-1">
               {MATRIX_FILTER_TABS.map((tab) => {
                 const activeTab = mobileMatrixBand === tab.id;
@@ -568,7 +901,6 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
                               </span>
                             </button>
 
-                            {/* Inline Accordion Drawer Beneath Tapped Row */}
                             <div
                               data-matrix-drawer={skill.id}
                               className="grid transition-[grid-template-rows] duration-[280ms] ease-out"
@@ -603,7 +935,7 @@ export function GravityStackLab({ onSelectLibrary, onOpenProject, onLayoutChange
           </div>
         )}
 
-        {/* Docked Live Shipped-Project Tray Beneath Stage (Hidden color-dot legend when Matrix mode is active) */}
+        {/* Docked Live Shipped-Project Ledger */}
         {(viewMode === 'physics' || selectedSkill) && (
           <div
             id="gravity-trace-tray"

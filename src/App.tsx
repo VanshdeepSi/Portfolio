@@ -96,6 +96,7 @@ export function App() {
 
       const probeY = window.innerHeight * 0.28;
       const topProbeY = 40;
+      const prevTop = prevTopRef.current;
       let current = 'hero-stage';
       let topCurrent = 'hero-stage';
 
@@ -104,7 +105,12 @@ export function App() {
         if (!el) continue;
         const rect = el.getBoundingClientRect();
         if (rect.top <= probeY) current = id;
-        if (rect.top <= topProbeY && rect.bottom >= topProbeY) topCurrent = id;
+        // ±24px boundary hysteresis prevents navbar polarity flicker at section pins (e.g. Thesis -> Works)
+        const enterThreshold = prevTop === id ? topProbeY + 24 : topProbeY - 24;
+        const exitThreshold = prevTop === id ? topProbeY - 24 : topProbeY + 24;
+        if (rect.top <= enterThreshold && rect.bottom >= exitThreshold) {
+          topCurrent = id;
+        }
       }
 
       const marqueeEl = document.getElementById('kinetic-marquee');
@@ -122,8 +128,10 @@ export function App() {
         }
       }
 
-      const contactEl = document.getElementById('contact');
-      if (contactEl && contactEl.getBoundingClientRect().top <= topProbeY) {
+      const contactEl =
+        document.getElementById('contact-obsidian-stage') ??
+        document.getElementById('contact');
+      if (contactEl && contactEl.getBoundingClientRect().top <= topProbeY + 32) {
         topCurrent = 'contact';
       }
 
@@ -312,8 +320,8 @@ export function App() {
   const handleBackToTop = useCallback(() => {
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, {
-        duration: 1.4,
-        easing: (t) => 1 - Math.pow(1 - t, 4),
+        duration: 1.05,
+        easing: (t) => 1 - Math.pow(1 - t, 3),
         force: true,
       });
     } else {
@@ -469,7 +477,11 @@ export function App() {
         <JourneyStudioPass />
       </main>
 
-      <TheaterFooter onReplayIntro={handleReplayIntro} onBackToTop={handleBackToTop} />
+      <TheaterFooter
+        onNavigate={navigateToSection}
+        onReplayIntro={handleReplayIntro}
+        onBackToTop={handleBackToTop}
+      />
 
       <CaseStudyModal
         project={selectedProject}

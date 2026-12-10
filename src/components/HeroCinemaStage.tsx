@@ -4,21 +4,40 @@ import * as THREE from 'three';
 import { PORTFOLIO_DATA } from '../data/portfolio';
 
 const HERO_NAME_CHARS = 'Vanshdeep'.split('');
+const TRAIL_COUNT = 8;
 
-const SILK_VERTEX = `
+// Pre-computed architectural obsidian silk-contour curves (static SVG, zero Canvas2D per-frame cost)
+const BACKDROP_CONTOUR_PATHS = Array.from({ length: 16 }, (_, i) => {
+  const yBase = 80 + i * 54;
+  const amp = 18 + (i % 3) * 9;
+  const d = `M 0 ${yBase} C 360 ${yBase - amp}, 720 ${yBase + amp}, 1080 ${yBase - amp * 0.6} S 1350 ${yBase + amp * 0.5}, 1440 ${yBase}`;
+  return { d, accent: i === 5 || i === 11 };
+});
+
+const PORTRAIT_VERT_SHADER = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
-    gl_Position = vec4(position, 1.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
-const SILK_FRAGMENT = `
-  uniform float uTime;
-  uniform vec2 uMouse;
-  uniform vec2 uResolution;
-  uniform vec2 uVelocity;
+// Zero-Upload GLSL Metaball 2.5D Depth-Turn Shader (V1 Silver-Gelatin <-> Vivid Color + 3D Depth Contours)
+const PORTRAIT_FRAG_SHADER = /* glsl */ `
+  precision highp float;
+
   varying vec2 vUv;
+
+  uniform sampler2D uTexPhoto;
+  uniform sampler2D uTexDepth;
+
+  uniform vec2 uTrail[8];
+  uniform float uTrailPower[8];
+  uniform float uAspect;
+
+  uniform vec2 uPointer;
+  uniform float uStrength;
+  uniform float uTime;
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -35,47 +54,83 @@ const SILK_FRAGMENT = `
     );
   }
 
-  float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.5;
-    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-    for (int i = 0; i < 4; i++) {
-      v += a * noise(p);
-      p = rot * p * 2.02;
-      a *= 0.5;
-    }
-    return v;
+  float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
   }
 
   void main() {
-    vec2 aspect = vec2(uResolution.x / max(1.0, uResolution.y), 1.0);
-    vec2 uv = (vUv - 0.5) * aspect;
-    vec2 m = (uMouse - 0.5) * aspect;
+    float d0 = texture2D(uTexDepth, clamp(vUv, 0.002, 0.998)).r;
+    vec2 offset = uPointer * (d0 - 0.34) * uStrength;
+    vec2 dispUv = clamp(vUv - offset, 0.002, 0.998);
+    float d1 = texture2D(uTexDepth, dispUv).r;
+    float depth = mix(d0, d1, 0.5);
+    vec2 finalUv = clamp(vUv - uPointer * (depth - 0.34) * uStrength, 0.002, 0.998);
 
-    float speed = clamp(length(uVelocity) * 14.0, 0.0, 1.4);
-    float dist = length(uv - m);
-    float ripple = exp(-dist * 3.0) * (0.36 + speed * 0.25);
+    vec4 photo = texture2D(uTexPhoto, finalUv);
+    if (photo.a < 0.025) {
+      discard;
+    }
 
-    float t = uTime * 0.16;
-    vec2 swirl = uVelocity * 0.5;
-    float q = fbm(uv * 2.15 + vec2(t, -t * 0.55) + m * 0.25 + swirl);
-    float r = fbm(uv * 3.1 + vec2(q * 1.45 - t * 0.48, q * 1.15) + ripple);
+    // Bottom & side alpha melt into #08080A while keeping turban crest 100% solid opaque
+    float bottomMelt = smoothstep(0.02, 0.22, vUv.y);
+    float sideDist = abs(vUv.x - 0.5);
+    float sideMelt = 1.0 - smoothstep(0.39, 0.50, sideDist);
+    float cleanAlpha = smoothstep(0.05, 0.92, photo.a) * bottomMelt * sideMelt;
+    if (cleanAlpha < 0.01) {
+      discard;
+    }
 
-    float fold = smoothstep(0.26, 0.86, r);
-    float bronzeRidge = smoothstep(0.58, 0.94, r);
-    float grain = (hash(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.024;
+    // Tight Precision Analytical GLSL Metaball Spotlight (~40% tighter radius, razor-crisp ~2-3px edge)
+    float minD = 99.0;
+    for (int i = 0; i < 8; i++) {
+      float pw = clamp(uTrailPower[i], 0.0, 1.0);
+      if (pw > 0.01) {
+        vec2 delta = (finalUv - uTrail[i]) * vec2(uAspect, 1.0);
+        float radius = mix(0.006, 0.098, pw);
+        float d = length(delta) - radius;
+        minD = smin(minD, d, 0.042);
+      }
+    }
 
-    vec3 obsidian = vec3(0.028, 0.028, 0.035);
-    vec3 graphite = vec3(0.086, 0.082, 0.080);
-    vec3 bronze = vec3(0.27, 0.17, 0.11);
-    vec3 warmIvory = vec3(0.38, 0.33, 0.28);
+    float shear = (noise(finalUv * 18.0 + vec2(uTime * 0.55, -uTime * 0.38)) - 0.5) * 0.012;
+    float field = -minD + shear * step(minD, 0.025);
+    float reveal = smoothstep(-0.008, 0.008, field);
 
-    vec3 col = mix(obsidian, graphite, fold);
-    col = mix(col, bronze, pow(bronzeRidge, 1.8) * (0.5 + speed * 0.28));
-    col += warmIvory * (ripple * 0.22);
-    col += grain;
+    // Default Resting State: Gallery-grade Silver-Gelatin Editorial Monochrome
+    float luma = dot(photo.rgb, vec3(0.299, 0.587, 0.114));
+    float silverTone = smoothstep(0.05, 0.94, luma);
+    vec3 silverGelatin = mix(vec3(0.045, 0.046, 0.052), vec3(0.945, 0.928, 0.895), silverTone);
 
-    gl_FragColor = vec4(col, 1.0);
+    // Whisper-subtle studio rim separation from Sobel depth gradient
+    float texel = 1.0 / 640.0;
+    float dx = texture2D(uTexDepth, clamp(finalUv + vec2(texel * 3.0, 0.0), 0.002, 0.998)).r
+             - texture2D(uTexDepth, clamp(finalUv - vec2(texel * 3.0, 0.0), 0.002, 0.998)).r;
+    float dy = texture2D(uTexDepth, clamp(finalUv + vec2(0.0, texel * 3.0), 0.002, 0.998)).r
+             - texture2D(uTexDepth, clamp(finalUv - vec2(0.0, texel * 3.0), 0.002, 0.998)).r;
+    float slope = clamp(length(vec2(dx, dy)) * 6.5, 0.0, 1.0);
+    float rim = (1.0 - smoothstep(0.30, 0.82, depth)) * 0.35 + slope * 0.55;
+    vec3 warmRim = vec3(0.957, 0.941, 0.910);
+    vec3 coralAccent = vec3(0.886, 0.427, 0.361);
+    silverGelatin += mix(warmRim, coralAccent, 0.25) * clamp(rim, 0.0, 1.0) * 0.22;
+
+    // Vivid Natural Full-Color Studio Lift Inside Fluid Liquid Metaball Mask
+    vec3 naturalColor = clamp(mix(vec3(0.5), photo.rgb * 1.04, 1.03), 0.0, 1.0);
+
+    // Whisper-subtle glowing 3D depth-contour hairlines inside revealed mask (~0.16 opacity)
+    float contour = smoothstep(0.93, 0.985, sin(depth * 46.0 - uTime * 1.1));
+    naturalColor = mix(naturalColor, mix(warmRim, coralAccent, 0.35), contour * 0.16);
+
+    vec3 composed = mix(silverGelatin, naturalColor, reveal);
+
+    // Whisper-thin ~2-3px optical glass rim refraction along razor-crisp reveal edge (zero hazy bloom)
+    float blobEdge = smoothstep(-0.014, 0.0, field) * (1.0 - smoothstep(0.0, 0.016, field));
+    vec4 photoR = texture2D(uTexPhoto, clamp(finalUv + vec2(0.0025, 0.0), 0.002, 0.998));
+    vec4 photoB = texture2D(uTexPhoto, clamp(finalUv - vec2(0.0025, 0.0), 0.002, 0.998));
+    vec3 chromaDisp = vec3(photoR.r, photo.g, photoB.b);
+    composed = mix(composed, mix(chromaDisp, warmRim, 0.20), blobEdge * 0.24);
+
+    gl_FragColor = vec4(composed, cleanAlpha);
   }
 `;
 
@@ -87,139 +142,142 @@ interface Props {
 export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
   const heroSectionRef = useRef<HTMLElement>(null);
   const heroSettleRef = useRef<HTMLDivElement>(null);
-  const glCanvasRef = useRef<HTMLCanvasElement>(null);
+  const portraitGlHostRef = useRef<HTMLDivElement>(null);
+
   const layerBackRef = useRef<HTMLDivElement>(null);
   const layerTypeBackRef = useRef<HTMLDivElement>(null);
   const heroCharRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const charCenterXsRef = useRef<number[]>([]);
   const layerCutoutRef = useRef<HTMLDivElement>(null);
   const layerTypeFrontRef = useRef<HTMLDivElement>(null);
-
-  // Portrait Studio Key-Light Spotlight Refs (Wide ~310px Radius Gaussian)
   const portraitZoneRef = useRef<HTMLDivElement>(null);
-  const keyLightLayerRef = useRef<HTMLDivElement>(null);
-  const mxQuickRef = useRef<((v: number) => void) | null>(null);
-  const myQuickRef = useRef<((v: number) => void) | null>(null);
-  const opQuickRef = useRef<((v: number) => void) | null>(null);
 
-  // Software-Engineer Optical Precision Ring Cursor Refs (44px, micro-ticks, tiny coord whisper)
+  // Optical Precision Ring Cursor Refs (Desktop Portrait Hover Only)
   const studioRingRef = useRef<HTMLDivElement>(null);
   const ringCoordsRef = useRef<HTMLSpanElement>(null);
   const ringXQuickRef = useRef<((v: number) => void) | null>(null);
   const ringYQuickRef = useRef<((v: number) => void) | null>(null);
 
-  // Technical Silk-Curve Curtain Preloader Refs (~1.9s, zero buzzwords)
+  // Split-Name Ink & Silk-Curve Shutter Refs
   const preloaderWrapRef = useRef<HTMLDivElement>(null);
-  const curtainPathRef = useRef<SVGPathElement>(null);
-  const monogramWrapRef = useRef<HTMLDivElement>(null);
-  const monoVRef = useRef<SVGPathElement>(null);
-  const monoSRef = useRef<SVGPathElement>(null);
-  const monoBRef = useRef<SVGPathElement>(null);
-  const bottomBarWrapRef = useRef<HTMLDivElement>(null);
-  const bottomProgressFillRef = useRef<HTMLDivElement>(null);
+  const topShutterRef = useRef<HTMLDivElement>(null);
+  const botShutterRef = useRef<HTMLDivElement>(null);
+  const topSilkPathRef = useRef<SVGPathElement>(null);
+  const botSilkPathRef = useRef<SVGPathElement>(null);
+  const topFillRef = useRef<HTMLSpanElement>(null);
+  const botFillRef = useRef<HTMLSpanElement>(null);
+  const seamWrapRef = useRef<HTMLDivElement>(null);
+  const accentLaserRef = useRef<HTMLDivElement>(null);
   const bottomCounterRef = useRef<HTMLSpanElement>(null);
   const introTlRef = useRef<gsap.core.Timeline | null>(null);
 
   const [introActive, setIntroActive] = useState(true);
-  const [isCoarseDevice, setIsCoarseDevice] = useState(false);
+  const [webglActive, setWebglActive] = useState(true);
   const introDoneRef = useRef(false);
-  const mobileTouchStateRef = useRef({ touching: false, lastTouchEnd: 0, wasCoarseShown: false });
-  const layoutCacheRef = useRef({ scrollRatio: 0, zoneW: 260, zoneH: 260, isCoarse: false });
+
+  // Pre-allocated zero-GC ring buffer for 8 GLSL metaball trail points
+  const trailPtsRef = useRef<THREE.Vector2[]>(
+    Array.from({ length: TRAIL_COUNT }, () => new THREE.Vector2(0.5, 0.5))
+  );
+  const trailPowerRef = useRef<number[]>(new Array(TRAIL_COUNT).fill(0));
+  const trailHeadRef = useRef(0);
+  const lastSpawnPosRef = useRef({ u: 0.5, v: 0.5, t: 0, active: false });
+
+  const touchActiveRef = useRef(false);
+  const lastTouchEndRef = useRef(0);
+  const layoutCacheRef = useRef({ scrollRatio: 0, isCoarse: false });
 
   const pointerRef = useRef({
-    x: 0.5,
-    y: 0.5,
-    tx: 0.5,
-    ty: 0.5,
-    px: 0.5,
-    py: 0.5,
-    vx: 0,
-    vy: 0,
+    x: 0,
+    y: 0,
+    tx: 0,
+    ty: 0,
     clientX: -9999,
   });
   const heroVisibleRef = useRef(true);
 
-  // Setup GSAP quickTo Springs for Wide Studio Key-Light + Optical Ring Cursor
+  const pushTrailNode = (u: number, v: number, power = 1.0) => {
+    const idx = trailHeadRef.current;
+    trailPtsRef.current[idx].set(u, v);
+    trailPowerRef.current[idx] = power;
+    trailHeadRef.current = (idx + 1) % TRAIL_COUNT;
+  };
+
   useEffect(() => {
-    const keyEl = keyLightLayerRef.current;
     const ringEl = studioRingRef.current;
-    if (keyEl) {
-      const mxObj = { v: 185 };
-      const myObj = { v: 165 };
-      mxQuickRef.current = gsap.quickTo(mxObj, 'v', {
-        duration: 0.45,
-        ease: 'power3.out',
-        onUpdate: () => keyEl.style.setProperty('--mx', `${mxObj.v.toFixed(1)}px`),
-      });
-      myQuickRef.current = gsap.quickTo(myObj, 'v', {
-        duration: 0.45,
-        ease: 'power3.out',
-        onUpdate: () => keyEl.style.setProperty('--my', `${myObj.v.toFixed(1)}px`),
-      });
-      opQuickRef.current = gsap.quickTo(keyEl, 'opacity', {
-        duration: 0.38,
-        ease: 'power2.out',
-      });
-    }
     if (ringEl) {
       ringXQuickRef.current = gsap.quickTo(ringEl, 'x', {
-        duration: 0.22,
+        duration: 0.16,
         ease: 'power3.out',
       });
       ringYQuickRef.current = gsap.quickTo(ringEl, 'y', {
-        duration: 0.22,
+        duration: 0.16,
         ease: 'power3.out',
       });
     }
   }, []);
 
-  // TECHNICAL SILK-CURVE CURTAIN LIFT PRELOADER (~1.9s, Zero Hard Cut, Zero Buzzwords)
+  // PHASE 1 & 2: EDITORIAL SPLIT-NAME INK & SILK-CURVE SHUTTER (~1.9s, ZERO CLIPPING ON MOBILE/DESKTOP)
   useLayoutEffect(() => {
     const preWrap = preloaderWrapRef.current;
-    const curtainPath = curtainPathRef.current;
-    const monoWrap = monogramWrapRef.current;
-    const pathV = monoVRef.current;
-    const pathS = monoSRef.current;
-    const pathB = monoBRef.current;
-    const barWrap = bottomBarWrapRef.current;
-    const barFill = bottomProgressFillRef.current;
+    const topShutter = topShutterRef.current;
+    const botShutter = botShutterRef.current;
+    const topSilkPath = topSilkPathRef.current;
+    const botSilkPath = botSilkPathRef.current;
+    const topFill = topFillRef.current;
+    const botFill = botFillRef.current;
+    const seamWrap = seamWrapRef.current;
+    const laser = accentLaserRef.current;
     const counterEl = bottomCounterRef.current;
     const heroSettle = heroSettleRef.current;
 
-    if (!preWrap || !curtainPath || !heroSettle) return;
+    if (
+      !preWrap ||
+      !topShutter ||
+      !botShutter ||
+      !topFill ||
+      !botFill ||
+      !seamWrap ||
+      !laser ||
+      !heroSettle
+    ) {
+      return;
+    }
 
     introDoneRef.current = false;
     setIntroActive(true);
     onIntroLockChange(true);
 
-    const monoPaths = [pathV, pathS, pathB].filter((p): p is SVGPathElement => Boolean(p));
-    monoPaths.forEach((p) => {
-      const len = p.getTotalLength();
-      gsap.set(p, {
-        strokeDasharray: len,
-        strokeDashoffset: len,
-      });
-    });
-
-    const curveObj = { val: 0 };
+    const silkCurveObj = { val: 0 };
     const counterObj = { val: 0 };
 
-    const updateCurvePath = () => {
-      // Base path fills 100% of 100lvh frame [0..1000]; during lift curves smoothly upward (1000->780->1000).
-      const belly = 1000 - curveObj.val;
-      curtainPath.setAttribute(
-        'd',
-        `M0 0 L1440 0 L1440 1000 Q720 ${belly.toFixed(1)} 0 1000 Z`
-      );
+    const updateSplitSilkCurves = () => {
+      const c = silkCurveObj.val;
+      if (topSilkPath) {
+        const apex = 100 - c * 0.72;
+        topSilkPath.setAttribute(
+          'd',
+          `M0 0 L1440 0 L1440 100 Q720 ${apex.toFixed(1)} 0 100 Z`
+        );
+      }
+      if (botSilkPath) {
+        const apex = 0 + c * 0.72;
+        botSilkPath.setAttribute(
+          'd',
+          `M0 0 Q720 ${apex.toFixed(1)} 1440 0 L1440 100 L0 100 Z`
+        );
+      }
     };
-    updateCurvePath();
+    updateSplitSilkCurves();
 
-    // Frame 0 Instant Setup
-    gsap.set(preWrap, { y: 0, display: 'block' });
-    gsap.set(monoWrap, { y: 0, opacity: 1 });
-    gsap.set(barWrap, { y: 0, opacity: 1 });
-    gsap.set(barFill, { scaleX: 0, transformOrigin: 'left center' });
-    gsap.set(heroSettle, { scale: 1.06, y: 36, transformOrigin: '50% 45%' });
+    // Frame-0 lock (Exact 50.2% / 50.2% split ensures zero overlap burying Vanshdeep on 390px mobile)
+    gsap.set(preWrap, { backgroundColor: '#08080A', display: 'block' });
+    gsap.set(topShutter, { yPercent: 0 });
+    gsap.set(botShutter, { yPercent: 0 });
+    gsap.set([topFill, botFill], { clipPath: 'inset(0 100% 0 0)' });
+    gsap.set(laser, { scaleX: 0, transformOrigin: 'left center' });
+    gsap.set([seamWrap, counterEl], { opacity: 1 });
+    gsap.set(heroSettle, { scale: 1.05, y: 20, transformOrigin: '50% 45%' });
     if (counterEl) counterEl.textContent = '00';
 
     const tl = gsap.timeline({
@@ -232,22 +290,22 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     });
     introTlRef.current = tl;
 
-    // Phase 1 (0.0s -> 1.02s): Stroke-drawn VSB geometric vector monogram + 1px bottom hairline progress
+    // Phase 1 (0.0s -> 1.04s): Warm ivory ink sweep + horizon laser trace + 00->100 counter
     tl.to(
-      monoPaths,
+      [topFill, botFill],
       {
-        strokeDashoffset: 0,
-        duration: 0.85,
-        stagger: 0.08,
+        clipPath: 'inset(0 0% 0 0)',
+        duration: 1.02,
+        stagger: 0.04,
         ease: 'power3.inOut',
       },
       0
     )
       .to(
-        barFill,
+        laser,
         {
           scaleX: 1,
-          duration: 1.0,
+          duration: 1.02,
           ease: 'power3.inOut',
         },
         0
@@ -256,8 +314,8 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
         counterObj,
         {
           val: 100,
-          duration: 1.0,
-          ease: 'power3.inOut',
+          duration: 1.02,
+          ease: 'power2.inOut',
           onUpdate: () => {
             if (counterEl) {
               counterEl.textContent = Math.round(counterObj.val).toString().padStart(2, '0');
@@ -266,55 +324,66 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
         },
         0
       )
-      // Phase 2 (1.02s -> 1.92s): Elastic Silk-Curve Curtain Lifts Upward Directly Off Live Hero
+      // Phase 2 (1.04s -> 1.90s): Part cleanly with elastic silk curve straight into Hero
+      .add(() => {
+        preWrap.style.backgroundColor = 'transparent';
+      }, 1.04)
       .to(
-        [monoWrap, barWrap],
+        [seamWrap, counterEl],
         {
-          y: -24,
           opacity: 0,
-          duration: 0.34,
-          ease: 'power2.in',
-        },
-        0.96
-      )
-      .to(
-        curveObj,
-        {
-          val: 220,
-          duration: 0.44,
+          duration: 0.2,
           ease: 'power2.out',
-          onUpdate: updateCurvePath,
         },
-        1.04
+        1.03
       )
       .to(
-        curveObj,
+        silkCurveObj,
+        {
+          val: 24,
+          duration: 0.36,
+          ease: 'power2.out',
+          onUpdate: updateSplitSilkCurves,
+        },
+        1.06
+      )
+      .to(
+        silkCurveObj,
         {
           val: 0,
-          duration: 0.48,
+          duration: 0.4,
           ease: 'power3.inOut',
-          onUpdate: updateCurvePath,
+          onUpdate: updateSplitSilkCurves,
         },
-        1.48
+        1.42
       )
       .to(
-        preWrap,
+        topShutter,
         {
-          y: () => -Math.max(window.innerHeight, preWrap.offsetHeight || window.innerHeight) * 1.12,
-          duration: 0.92,
-          ease: 'power4.inOut',
+          yPercent: -112,
+          duration: 0.84,
+          ease: 'expo.inOut',
         },
-        1.04
+        1.05
+      )
+      .to(
+        botShutter,
+        {
+          yPercent: 112,
+          duration: 0.84,
+          ease: 'expo.inOut',
+        },
+        1.05
       )
       .to(
         heroSettle,
         {
           scale: 1,
           y: 0,
-          duration: 0.94,
+          duration: 0.88,
           ease: 'expo.out',
         },
-        1.08
+        1.12
       );
 
     return () => {
@@ -345,78 +414,102 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [introActive]);
 
-  // WebGL Obsidian Bronze Silk Shader + Subtle Per-Letter Float
+  // Zero-Upload Three.js 2.5D Depth-Turn Shader + 8-Node GLSL Metaball Loop
   useEffect(() => {
-    const canvas = glCanvasRef.current;
+    const heroEl = heroSectionRef.current;
+    const glHost = portraitGlHostRef.current;
+    if (!heroEl || !glHost) return;
+
     let renderer: THREE.WebGLRenderer | null = null;
     let scene: THREE.Scene | null = null;
-    let camera: THREE.OrthographicCamera | null = null;
-    let geo: THREE.PlaneGeometry | null = null;
-    let mat: THREE.ShaderMaterial | null = null;
+    let camera: THREE.PerspectiveCamera | null = null;
+    let geometry: THREE.PlaneGeometry | null = null;
+    let material: THREE.ShaderMaterial | null = null;
+    let photoTex: THREE.Texture | null = null;
+    let depthTex: THREE.Texture | null = null;
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
-      if (canvas) canvas.style.display = 'none';
       renderer = null;
+      setWebglActive(false);
     };
 
-    if (canvas) {
-      canvas.addEventListener('webglcontextlost', onContextLost);
-      try {
-        const probeCanvas = document.createElement('canvas');
-        const hasWebGL = Boolean(
-          probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl')
-        );
-        if (!hasWebGL) {
-          canvas.style.display = 'none';
-        } else {
-          renderer = new THREE.WebGLRenderer({
-            canvas,
-            alpha: false,
-            depth: false,
-            stencil: false,
-            antialias: false,
-            powerPreference: 'high-performance',
-          });
-          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
-          renderer.setSize(window.innerWidth, window.innerHeight);
+    try {
+      const probe = document.createElement('canvas');
+      const hasGL = Boolean(probe.getContext('webgl2') || probe.getContext('webgl'));
+      if (!hasGL) throw new Error('WebGL unavailable');
 
-          scene = new THREE.Scene();
-          camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-          geo = new THREE.PlaneGeometry(2, 2);
-          mat = new THREE.ShaderMaterial({
-            vertexShader: SILK_VERTEX,
-            fragmentShader: SILK_FRAGMENT,
-            uniforms: {
-              uTime: { value: 0 },
-              uMouse: { value: new THREE.Vector2(0.5, 0.5) },
-              uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
-              uVelocity: { value: new THREE.Vector2(0, 0) },
-            },
-          });
-          scene.add(new THREE.Mesh(geo, mat));
-        }
-      } catch {
-        canvas.style.display = 'none';
-        renderer = null;
-      }
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setClearColor(0x000000, 0);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.touchAction = 'pan-y';
+      renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+
+      glHost.innerHTML = '';
+      glHost.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+      camera.position.z = 2.95;
+
+      const loader = new THREE.TextureLoader();
+      const configureTex = (tex: THREE.Texture) => {
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = false;
+        tex.colorSpace = THREE.NoColorSpace;
+        return tex;
+      };
+
+      photoTex = configureTex(loader.load(PORTFOLIO_DATA.profile.portrait));
+      depthTex = configureTex(loader.load('/assets/portrait-depth.png'));
+
+      material = new THREE.ShaderMaterial({
+        vertexShader: PORTRAIT_VERT_SHADER,
+        fragmentShader: PORTRAIT_FRAG_SHADER,
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uTexPhoto: { value: photoTex },
+          uTexDepth: { value: depthTex },
+          uTrail: { value: trailPtsRef.current },
+          uTrailPower: { value: trailPowerRef.current },
+          uAspect: { value: 1.0 },
+          uPointer: { value: new THREE.Vector2(0, 0) },
+          uStrength: { value: 0.024 },
+          uTime: { value: 0 },
+        },
+      });
+
+      geometry = new THREE.PlaneGeometry(2.04, 2.04, 1, 1);
+      scene.add(new THREE.Mesh(geometry, material));
+      setWebglActive(true);
+    } catch {
+      setWebglActive(false);
     }
 
-    const onPointerMove = (e: PointerEvent) => {
-      pointerRef.current.tx = e.clientX / Math.max(1, window.innerWidth);
-      pointerRef.current.ty = 1 - e.clientY / Math.max(1, window.innerHeight);
-      pointerRef.current.clientX = e.clientX;
+    const updateGlSize = () => {
+      if (!renderer || !camera || !material) return;
+      const w = Math.max(220, glHost.clientWidth);
+      const h = Math.max(220, glHost.clientHeight);
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      material.uniforms.uAspect.value = w / h;
     };
+    updateGlSize();
 
     const updateLayoutCache = () => {
       layoutCacheRef.current.isCoarse =
         window.matchMedia('(pointer: coarse)').matches ||
         ('ontouchstart' in window && window.innerWidth < 1024);
-      setIsCoarseDevice(layoutCacheRef.current.isCoarse);
-      if (portraitZoneRef.current) {
-        layoutCacheRef.current.zoneW = portraitZoneRef.current.clientWidth || 260;
-        layoutCacheRef.current.zoneH = portraitZoneRef.current.clientHeight || 260;
-      }
       layoutCacheRef.current.scrollRatio = Math.min(
         1.25,
         Math.max(0, window.scrollY / Math.max(1, window.innerHeight))
@@ -430,6 +523,62 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     updateLayoutCache();
     document.fonts?.ready?.then(updateLayoutCache);
 
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            updateGlSize();
+            updateLayoutCache();
+          })
+        : null;
+    ro?.observe(heroEl);
+    ro?.observe(glHost);
+
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = heroEl.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const py = (e.clientY - rect.top) / Math.max(1, rect.height);
+      const p = pointerRef.current;
+
+      p.tx = Math.max(-1, Math.min(1, px * 2 - 1));
+      p.ty = Math.max(-1, Math.min(1, -(py * 2 - 1)));
+      p.clientX = e.clientX;
+
+      // Exact 1:1 non-inverted portrait UV coordinates:
+      // HTML ny=0 (top turban) -> GLSL vUv.y=1.0 (top turban)
+      const cRect = portraitZoneRef.current?.getBoundingClientRect();
+      if (cRect) {
+        const u = (e.clientX - cRect.left) / Math.max(1, cRect.width);
+        const nyHtml = (e.clientY - cRect.top) / Math.max(1, cRect.height);
+        if (u >= 0 && u <= 1 && nyHtml >= 0 && nyHtml <= 1) {
+          const v = 1.0 - nyHtml;
+          const now = performance.now();
+          const last = lastSpawnPosRef.current;
+          const dist = Math.hypot(u - last.u, v - last.v);
+          if (!last.active || dist > 0.018 || now - last.t > 38) {
+            pushTrailNode(u, v, 1.0);
+            last.u = u;
+            last.v = v;
+            last.t = now;
+            last.active = true;
+          } else {
+            // Keep leading node warm while pointer rests on a spot
+            const prevIdx = (trailHeadRef.current - 1 + TRAIL_COUNT) % TRAIL_COUNT;
+            trailPtsRef.current[prevIdx].set(u, v);
+            trailPowerRef.current[prevIdx] = 1.0;
+          }
+        } else {
+          lastSpawnPosRef.current.active = false;
+        }
+      }
+    };
+
+    const onPointerLeave = () => {
+      const p = pointerRef.current;
+      p.tx = 0;
+      p.ty = 0;
+      lastSpawnPosRef.current.active = false;
+    };
+
     const onScrollPassive = () => {
       layoutCacheRef.current.scrollRatio = Math.min(
         1.25,
@@ -442,92 +591,91 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       });
     };
 
-    const onResize = () => {
-      if (renderer && mat) {
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        mat.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
-      }
-      updateLayoutCache();
-    document.fonts?.ready?.then(updateLayoutCache);
-    };
-
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    heroEl.addEventListener('pointermove', onPointerMove, { passive: true });
+    heroEl.addEventListener('pointerleave', onPointerLeave);
     window.addEventListener('scroll', onScrollPassive, { passive: true });
-    window.addEventListener('resize', onResize);
 
     let io: IntersectionObserver | null = null;
-    if (heroSectionRef.current && 'IntersectionObserver' in window) {
+    if ('IntersectionObserver' in window) {
       io = new IntersectionObserver(
         (entries) => {
           heroVisibleRef.current = entries[0]?.isIntersecting ?? true;
         },
         { threshold: 0.01 }
       );
-      io.observe(heroSectionRef.current);
+      io.observe(heroEl);
     }
 
     let rafId = 0;
-    const tick = (t: number) => {
+    let lastTime = performance.now();
+    let mobileAutoSweepTimer = 0;
+
+    const tick = (now: number) => {
       rafId = requestAnimationFrame(tick);
-      if (!heroVisibleRef.current) return;
+      if (!heroVisibleRef.current) {
+        lastTime = now;
+        return;
+      }
 
-      const w = window as unknown as { __perfTicks?: { heroGl: number; matter: number } };
-      if (!w.__perfTicks) w.__perfTicks = { heroGl: 0, matter: 0 };
-      w.__perfTicks.heroGl += 1;
+      const wPerf = window as unknown as { __perfTicks?: { heroGl: number; matter: number } };
+      if (!wPerf.__perfTicks) wPerf.__perfTicks = { heroGl: 0, matter: 0 };
+      wPerf.__perfTicks.heroGl += 1;
 
+      const dt = Math.min(0.05, Math.max(0.004, (now - lastTime) / 1000));
+      lastTime = now;
+      const tSec = now * 0.001;
+
+      const { scrollRatio, isCoarse } = layoutCacheRef.current;
       const p = pointerRef.current;
-      p.px = p.x;
-      p.py = p.y;
-      p.x += (p.tx - p.x) * 0.08;
-      p.y += (p.ty - p.y) * 0.08;
-      p.vx = (p.x - p.px) * 1.4;
-      p.vy = (p.y - p.py) * 1.4;
 
-      if (mat && renderer && scene && camera) {
-        mat.uniforms.uTime.value = t * 0.001;
-        mat.uniforms.uMouse.value.set(p.x, p.y);
-        mat.uniforms.uVelocity.value.set(p.vx, p.vy);
+      // Mobile / Touch: gentle autonomous 3D depth sway + dt-normalized metaball key-light sweep
+      if (isCoarse && introDoneRef.current && !touchActiveRef.current && now - lastTouchEndRef.current > 1800) {
+        p.tx = Math.sin(tSec * 0.68) * 0.32;
+        p.ty = Math.cos(tSec * 0.52) * 0.20;
+        if (now - mobileAutoSweepTimer > 65) {
+          mobileAutoSweepTimer = now;
+          const su = 0.5 + 0.16 * Math.sin(tSec * 0.85);
+          const sv = 0.62 + 0.12 * Math.sin(tSec * 1.45);
+          pushTrailNode(su, sv, 0.92);
+        }
+      }
+
+      // dt-normalized metaball power decay (consistent across 60Hz, 90Hz, 120Hz)
+      const pw = trailPowerRef.current;
+      const decayRate = dt * 1.32;
+      for (let i = 0; i < TRAIL_COUNT; i++) {
+        if (pw[i] > 0) pw[i] = Math.max(0, pw[i] - decayRate);
+      }
+
+      const lerpAmt = 1 - Math.exp(-8.5 * dt);
+      p.x += (p.tx - p.x) * lerpAmt;
+      p.y += (p.ty - p.y) * lerpAmt;
+
+      if (material && renderer && scene && camera) {
+        material.uniforms.uPointer.value.set(p.x, p.y);
+        material.uniforms.uTime.value = tSec;
         renderer.render(scene, camera);
       }
 
-      const nx = (p.x - 0.5) * 2;
-      const ny = (p.y - 0.5) * 2;
-
-      // Zero-reflow cached scroll-linked 3-layer depth offset
-      const { scrollRatio, zoneW, zoneH, isCoarse } = layoutCacheRef.current;
+      // GPU-composited scroll + pointer depth parallax
       const backScrollY = scrollRatio * 42;
       const portraitScrollY = scrollRatio * 14;
       const frontScrollY = scrollRatio * -26;
 
       if (layerBackRef.current) {
-        layerBackRef.current.style.transform = `translate3d(${(nx * -8).toFixed(1)}px, ${(ny * 8).toFixed(1)}px, 0)`;
+        layerBackRef.current.style.transform = `translate3d(${(p.x * -10).toFixed(1)}px, ${(p.y * 8).toFixed(1)}px, 0)`;
       }
       if (layerTypeBackRef.current) {
-        layerTypeBackRef.current.style.transform = `translate3d(${(nx * -12).toFixed(1)}px, ${(ny * 7 + backScrollY).toFixed(1)}px, 0)`;
+        layerTypeBackRef.current.style.transform = `translate3d(${(p.x * -14).toFixed(1)}px, ${(p.y * 8 + backScrollY).toFixed(1)}px, 0)`;
       }
       if (layerCutoutRef.current) {
-        layerCutoutRef.current.style.transform = `perspective(1200px) rotateY(${(nx * 5).toFixed(2)}deg) rotateX(${(ny * -5).toFixed(2)}deg) translate3d(${(nx * 8).toFixed(1)}px, ${(ny * -8 + portraitScrollY).toFixed(1)}px, 0)`;
+        layerCutoutRef.current.style.transform = `perspective(1200px) rotateY(${(p.x * 3.5).toFixed(2)}deg) rotateX(${(p.y * -3.5).toFixed(2)}deg) translate3d(${(p.x * 7).toFixed(1)}px, ${(p.y * -6 + portraitScrollY).toFixed(1)}px, 0)`;
       }
       if (layerTypeFrontRef.current) {
-        layerTypeFrontRef.current.style.transform = `translate3d(${(nx * 16).toFixed(1)}px, ${(ny * -9 + frontScrollY).toFixed(1)}px, 0)`;
+        layerTypeFrontRef.current.style.transform = `translate3d(${(p.x * 16).toFixed(1)}px, ${(p.y * -9 + frontScrollY).toFixed(1)}px, 0)`;
       }
 
-      // Coarse/touch mobile: autonomous gentle figure-eight studio key-light sweep after intro completes
-      const mt = mobileTouchStateRef.current;
-      if (isCoarse && introDoneRef.current && !mt.touching && t - mt.lastTouchEnd > 2400) {
-        const driftX = zoneW * (0.5 + 0.19 * Math.sin(t * 0.00075));
-        const driftY = zoneH * (0.42 + 0.11 * Math.sin(t * 0.0015));
-        mxQuickRef.current?.(driftX);
-        myQuickRef.current?.(driftY);
-        if (!mt.wasCoarseShown) {
-          mt.wasCoarseShown = true;
-          opQuickRef.current?.(0.95);
-        } else {
-          opQuickRef.current?.(0.95);
-        }
-      }
-
-      if (introDoneRef.current && p.clientX > -1000) {
+      if (introDoneRef.current && p.clientX > -1000 && !isCoarse) {
         const centers = charCenterXsRef.current;
         for (let i = 0; i < HERO_NAME_CHARS.length; i++) {
           const ch = heroCharRefs.current[i];
@@ -546,24 +694,23 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     return () => {
       cancelAnimationFrame(rafId);
       io?.disconnect();
-      canvas?.removeEventListener('webglcontextlost', onContextLost);
-      window.removeEventListener('pointermove', onPointerMove);
+      ro?.disconnect();
+      heroEl.removeEventListener('pointermove', onPointerMove);
+      heroEl.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('scroll', onScrollPassive);
-      window.removeEventListener('resize', onResize);
-      geo?.dispose();
-      mat?.dispose();
+      renderer?.domElement.removeEventListener('webglcontextlost', onContextLost);
+      geometry?.dispose();
+      material?.dispose();
+      photoTex?.dispose();
+      depthTex?.dispose();
       renderer?.dispose();
     };
   }, []);
 
-  const handlePortraitPointer = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handlePortraitMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const localX = e.clientX - r.left;
     const localY = e.clientY - r.top;
-
-    mxQuickRef.current?.(localX);
-    myQuickRef.current?.(localY);
-    opQuickRef.current?.(1);
 
     if (studioRingRef.current && !introActive) {
       studioRingRef.current.style.opacity = '1';
@@ -581,17 +728,14 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
   const handlePortraitTouch = (e: React.TouchEvent<HTMLDivElement>) => {
     const touch = e.touches[0];
     if (!touch) return;
+    touchActiveRef.current = true;
     const r = e.currentTarget.getBoundingClientRect();
-    const localX = touch.clientX - r.left;
-    const localY = touch.clientY - r.top;
-
-    mobileTouchStateRef.current.touching = true;
-    pointerRef.current.tx = touch.clientX / Math.max(1, window.innerWidth);
-    pointerRef.current.ty = 1 - touch.clientY / Math.max(1, window.innerHeight);
-
-    mxQuickRef.current?.(localX);
-    myQuickRef.current?.(localY);
-    opQuickRef.current?.(1);
+    const u = (touch.clientX - r.left) / Math.max(1, r.width);
+    const nyHtml = (touch.clientY - r.top) / Math.max(1, r.height);
+    const v = 1.0 - nyHtml;
+    pointerRef.current.tx = Math.max(-1, Math.min(1, u * 2 - 1));
+    pointerRef.current.ty = Math.max(-1, Math.min(1, -(nyHtml * 2 - 1)));
+    pushTrailNode(Math.max(0, Math.min(1, u)), Math.max(0, Math.min(1, v)), 1.0);
   };
 
   return (
@@ -601,52 +745,59 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       onClick={introActive ? completeIntroSilently : undefined}
       onMouseLeave={() => {
         if (studioRingRef.current) studioRingRef.current.style.opacity = '0';
-        const isCoarseMobile =
-          window.matchMedia('(pointer: coarse)').matches ||
-          ('ontouchstart' in window && window.innerWidth < 1024);
-        if (!isCoarseMobile) opQuickRef.current?.(0);
       }}
-      className={`section-contain relative min-h-screen w-full overflow-hidden bg-[#08080A] text-[#F4F0E8] ${
+      className={`section-contain relative h-[100dvh] min-h-[640px] max-h-[1080px] w-full overflow-hidden flex flex-col justify-between bg-[#08080A] text-[#F4F0E8] ${
         introActive ? 'cursor-pointer' : ''
       }`}
     >
-      {/* Subtle 4px Engineering Registration Ticks at Outer Viewport Corners (Hero Frame) */}
+      {/* Subtle 4px Engineering Registration Ticks */}
       <span aria-hidden="true" className="pointer-events-none absolute top-20 left-5 h-2 w-2 border-l border-t border-[#F4F0E8]/15 hidden md:block z-10" />
       <span aria-hidden="true" className="pointer-events-none absolute top-20 right-5 h-2 w-2 border-r border-t border-[#F4F0E8]/15 hidden md:block z-10" />
 
-      {/* Live Hero Settle Wrapper (Settles smoothly scale 1.06->1.0 under Rising Silk Curve) */}
+      {/* Live Hero Settle Wrapper (Locked Strictly Inside 100dvh Above the Fold) */}
       <div
         ref={heroSettleRef}
-        className="relative min-h-screen w-full flex flex-col justify-between pt-20 sm:pt-24 will-change-transform"
+        className="relative h-full w-full flex flex-col justify-between pt-14 sm:pt-16 will-change-transform"
       >
-        {/* Layer 0: WebGL Obsidian Silk Shader + Overhead Studio Rim Light */}
-        <canvas
-          ref={glCanvasRef}
+        {/* Static Pre-Rendered Silk Contour Field + GPU Radial Rim Light (Zero Per-Frame 2D Canvas Draw) */}
+        <svg
+          viewBox="0 0 1440 900"
+          preserveAspectRatio="none"
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0 h-full w-full"
-        />
+        >
+          {BACKDROP_CONTOUR_PATHS.map((p, idx) => (
+            <path
+              key={idx}
+              d={p.d}
+              fill="none"
+              stroke={p.accent ? 'rgba(226, 109, 92, 0.08)' : 'rgba(244, 240, 232, 0.036)'}
+              strokeWidth={p.accent ? 1 : 0.8}
+            />
+          ))}
+        </svg>
         <div
           ref={layerBackRef}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-[2] will-change-transform"
           style={{
             background:
-              'radial-gradient(circle at 50% 42%, rgba(244,240,232,0.18) 0%, rgba(200,62,43,0.07) 32%, transparent 64%)',
+              'radial-gradient(circle at 50% 46%, rgba(244,240,232,0.17) 0%, rgba(200,62,43,0.08) 32%, transparent 64%)',
           }}
         />
 
-        {/* 4-Layer Studio Depth Stage (Clearing Right-Edge Architectural Minimap) */}
-        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-20 my-auto flex flex-col items-center justify-center py-4">
+        {/* 4-Layer Studio 2.5D Stage (Balanced ~20-25% Turban Overlap & 100dvh Safe Fit) */}
+        <div className="relative z-10 mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-20 flex-1 min-h-0 flex flex-col items-center justify-center py-1">
           <div className="relative w-full flex flex-col items-center justify-center">
-            {/* Layer 1: Living Editorial Display Heading */}
+            {/* Layer 1: Monumental Display Surname (~72-80% visibly clear above turban crown) */}
             <div
               ref={layerTypeBackRef}
-              className="pointer-events-none relative z-10 w-full max-w-full text-center select-none will-change-transform -mb-10 sm:-mb-24 md:-mb-28"
+              className="pointer-events-none relative z-10 w-full max-w-full text-center select-none will-change-transform -mb-6 sm:-mb-10 lg:-mb-14"
             >
               <h1
                 id="hero-vanshdeep-heading"
                 aria-label="Vanshdeep"
-                className="inline-block max-w-full font-display font-bold text-[clamp(3.1rem,10.8vw,10.2rem)] leading-[0.94] tracking-[-0.04em] text-[#F4F0E8]"
+                className="inline-block max-w-full font-display font-bold text-[clamp(2.85rem,13.5vw,4.2rem)] md:text-[clamp(4.4rem,10.2vw,10.4rem)] leading-[0.94] tracking-[-0.03em] md:tracking-[-0.04em] text-[#F4F0E8]"
               >
                 {HERO_NAME_CHARS.map((ch, idx) => (
                   <span
@@ -662,73 +813,64 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
               </h1>
             </div>
 
-            {/* Layer 2: Seamless Edge-Melted Portrait + Wide Studio Key-Light Spotlight (~310px Radius) */}
+            {/* Layer 2: Enlarged Commanding 2.5D Depth Portrait + Zero-Upload GLSL Metaball Reveal */}
             <div
               ref={layerCutoutRef}
-              className="relative z-20 w-[250px] sm:w-[335px] md:w-[385px] will-change-transform"
+              className="relative z-20 h-[min(340px,43dvh)] sm:h-[min(450px,54dvh)] md:h-[min(560px,58dvh)] max-h-[620px] aspect-square will-change-transform"
             >
               <div
                 id="hero-portrait-hover-zone"
                 ref={portraitZoneRef}
-                onMouseEnter={handlePortraitPointer}
-                onMouseMove={handlePortraitPointer}
+                onMouseEnter={handlePortraitMouseMove}
+                onMouseMove={handlePortraitMouseMove}
                 onMouseLeave={() => {
                   if (studioRingRef.current) studioRingRef.current.style.opacity = '0';
-                  const isCoarseMobile =
-                    window.matchMedia('(pointer: coarse)').matches ||
-                    ('ontouchstart' in window && window.innerWidth < 1024);
-                  if (!isCoarseMobile) opQuickRef.current?.(0);
                 }}
                 onTouchStart={handlePortraitTouch}
                 onTouchMove={handlePortraitTouch}
                 onTouchEnd={() => {
-                  mobileTouchStateRef.current.touching = false;
-                  mobileTouchStateRef.current.lastTouchEnd = performance.now();
+                  touchActiveRef.current = false;
+                  lastTouchEndRef.current = performance.now();
                 }}
-                className="relative aspect-square w-full md:cursor-none"
-                style={{
-                  touchAction: 'pan-y',
-                  maskImage:
-                    'radial-gradient(ellipse 68% 82% at 50% 42%, black 52%, transparent 98%)',
-                  WebkitMaskImage:
-                    'radial-gradient(ellipse 68% 82% at 50% 42%, black 52%, transparent 98%)',
-                }}
+                className="relative h-full w-full md:cursor-none"
+                style={{ touchAction: 'pan-y' }}
               >
-                {/* Monochrome Silver-Gelatin Base Layer (Zero drop-shadow box) */}
+                <div
+                  ref={portraitGlHostRef}
+                  className={`absolute inset-0 h-full w-full ${webglActive ? 'opacity-100' : 'opacity-0'}`}
+                />
+
+                {/* Preloaded Fallback & Health-Verified Portrait Asset */}
                 <img
                   src={PORTFOLIO_DATA.profile.portrait}
                   alt={PORTFOLIO_DATA.profile.name}
-                  className="h-full w-full object-contain grayscale contrast-[1.08] select-none pointer-events-none"
-                />
-
-                {/* Studio Key-Light Full-Color Reveal (195px desktop tight optics / 240px soft mobile sweep) */}
-                <div
-                  id="hero-keylight-layer"
-                  ref={keyLightLayerRef}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-0"
+                  className={`h-full w-full object-contain grayscale contrast-[1.08] select-none pointer-events-none ${
+                    webglActive ? 'opacity-0' : 'opacity-100'
+                  }`}
                   style={{
-                    maskImage: `radial-gradient(circle ${isCoarseDevice ? '240px' : '195px'} at var(--mx, 50%) var(--my, 44%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 38%, rgba(0,0,0,0.44) 68%, rgba(0,0,0,0) 100%)`,
-                    WebkitMaskImage: `radial-gradient(circle ${isCoarseDevice ? '240px' : '195px'} at var(--mx, 50%) var(--my, 44%), rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 38%, rgba(0,0,0,0.44) 68%, rgba(0,0,0,0) 100%)`,
+                    maskImage:
+                      'radial-gradient(ellipse 68% 82% at 50% 42%, black 52%, transparent 98%)',
+                    WebkitMaskImage:
+                      'radial-gradient(ellipse 68% 82% at 50% 42%, black 52%, transparent 98%)',
                   }}
-                >
-                  <img
-                    src={PORTFOLIO_DATA.profile.portrait}
-                    alt=""
-                    className="h-full w-full object-contain brightness-[1.06] contrast-[1.04] select-none pointer-events-none"
-                  />
-                </div>
+                />
+                <img
+                  src="/assets/portrait-depth.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 right-0 h-px w-px opacity-0 select-none"
+                />
               </div>
             </div>
 
-            {/* Layer 3: Singh Bagga Signature (Unclipped Descender Padding & Line-Height) */}
+            {/* Layer 3: Foreground Singh Bagga Signature */}
             <div
               ref={layerTypeFrontRef}
-              className="pointer-events-none relative z-30 -mt-10 sm:-mt-16 md:-mt-20 text-center select-none will-change-transform pb-3 overflow-visible"
+              className="pointer-events-none relative z-30 -mt-9 sm:-mt-16 md:-mt-20 text-center select-none will-change-transform pb-1 overflow-visible"
             >
               <p
                 id="hero-bagga-heading"
-                className="font-serif italic font-normal text-[clamp(2.65rem,7.8vw,7.8rem)] leading-[1.25] pb-[0.22em] -mb-[0.22em] tracking-[-0.02em] text-[#F4F0E8] overflow-visible"
+                className="font-serif italic font-normal text-[clamp(2.45rem,7vw,6.8rem)] leading-[1.25] pb-[0.22em] -mb-[0.22em] tracking-[-0.02em] text-[#F4F0E8] overflow-visible"
                 style={{
                   textShadow: '0 8px 30px rgba(8, 8, 10, 0.92)',
                 }}
@@ -739,9 +881,12 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
           </div>
         </div>
 
-        {/* Hero Bottom Bar */}
-        <footer className="relative z-30 mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-20 pb-8 sm:pb-10 flex flex-wrap items-end justify-between gap-6">
-          <p className="max-w-lg text-[15px] leading-relaxed text-[#F4F0E8]/80">
+        {/* Hero Bottom Bar (Crisp 1-Line Intro Optically Flush With Unclipped Orbital Badge) */}
+        <footer className="relative z-30 shrink-0 mx-auto w-full max-w-[1440px] px-6 md:px-14 lg:pr-20 pb-6 md:pb-8 flex items-center justify-between gap-4 sm:gap-6">
+          <p
+            id="hero-intro-line"
+            className="text-sm md:text-[15px] leading-snug text-[#F4F0E8]/75 md:whitespace-nowrap max-w-[230px] sm:max-w-none"
+          >
             {PORTFOLIO_DATA.profile.heroIntro}
           </p>
 
@@ -758,7 +903,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
               e.currentTarget.style.transform = 'translate3d(0px, 0px, 0)';
             }}
             aria-label="Scroll to explore selected works"
-            className="relative flex h-24 w-24 items-center justify-center rounded-full text-[#F4F0E8]/90 hover:text-[#C83E2B] transition-transform duration-200 ease-out"
+            className="relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center rounded-full text-[#F4F0E8]/90 hover:text-[#C83E2B] transition-transform duration-200 ease-out"
           >
             <svg viewBox="0 0 100 100" className="animate-spin-slow h-full w-full">
               <defs>
@@ -780,7 +925,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
         </footer>
       </div>
 
-      {/* Software-Engineer Optical Precision Ring Cursor (44px, micro-ticks, zero '+' over face) */}
+      {/* Software-Engineer Optical Precision Ring Cursor (Desktop Portrait Only) */}
       <div
         id="hero-studio-ring"
         ref={studioRingRef}
@@ -798,112 +943,113 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       </div>
 
       {/* ========================================================================
-          PRELOADER: TECHNICAL SILK-CURVE CURTAIN LIFT (~1.9s, Zero Buzzwords)
+          PRELOADER: EDITORIAL SPLIT-NAME INK & SILK-CURVE SHUTTER (~1.9s)
+          (Exact 50.2% split prevents bottom shutter overlapping Vanshdeep on 390px!)
       ======================================================================== */}
       {introActive && (
         <div
-          id="silk-curve-preloader"
+          id="split-ink-shutter"
           ref={preloaderWrapRef}
-          aria-hidden="true"
-          className="fixed inset-0 h-[100lvh] min-h-[100dvh] w-full z-[9999] overflow-hidden pointer-events-none select-none will-change-transform"
+          role="status"
+          aria-label="Loading portfolio"
+          className="fixed inset-0 h-[100lvh] min-h-[100dvh] w-full z-[9999] bg-[#08080A] overflow-hidden cursor-pointer select-none will-change-transform"
         >
-          {/* Full-Width Elastic SVG Obsidian Silk Curtain */}
-          <svg
-            viewBox="0 0 1440 1000"
-            preserveAspectRatio="none"
-            className="absolute inset-0 h-full w-full pointer-events-none"
+          <span aria-hidden="true" className="pointer-events-none fixed top-6 left-6 h-2 w-2 border-l border-t border-[#F4F0E8]/30 z-30" />
+          <span aria-hidden="true" className="pointer-events-none fixed top-6 right-6 h-2 w-2 border-r border-t border-[#F4F0E8]/30 z-30" />
+          <span aria-hidden="true" className="pointer-events-none fixed bottom-6 left-6 h-2 w-2 border-l border-b border-[#F4F0E8]/30 z-30" />
+          <span aria-hidden="true" className="pointer-events-none fixed bottom-6 right-6 h-2 w-2 border-r border-b border-[#F4F0E8]/30 z-30" />
+
+          {/* Top Obsidian Shutter (Vanshdeep cleanly visible from Frame 0 on all screens) */}
+          <div
+            ref={topShutterRef}
+            className="absolute top-0 inset-x-0 h-[50.5%] flex items-end justify-center pb-4 sm:pb-6 overflow-visible will-change-transform"
           >
-            <path
-              ref={curtainPathRef}
-              fill="#08080A"
-              d="M0 0 L1440 0 L1440 1000 Q720 1000 0 1000 Z"
-            />
-          </svg>
-
-          {/* Viewport-Bound Overlay Grid, Registration Ticks, Monogram & 1px Telemetry */}
-          <div className="relative h-full w-full overflow-hidden">
-            {/* Ultra-faint Architectural Dot Grid */}
-            <div
-              className="absolute inset-0 opacity-[0.04]"
-              style={{
-                backgroundImage:
-                  'radial-gradient(rgba(244,240,232,0.85) 1px, transparent 1px)',
-                backgroundSize: '28px 28px',
-                maskImage: 'radial-gradient(circle at 50% 50%, black 22%, transparent 76%)',
-                WebkitMaskImage:
-                  'radial-gradient(circle at 50% 50%, black 22%, transparent 76%)',
-              }}
-            />
-
-            {/* Minimal 4px Corner Registration Hairlines at Outer Edges */}
-            <span className="absolute top-6 left-6 h-1.5 w-1.5 border-l border-t border-[#F4F0E8]/35" />
-            <span className="absolute top-6 right-6 h-1.5 w-1.5 border-r border-t border-[#F4F0E8]/35" />
-            <span className="absolute bottom-6 left-6 h-1.5 w-1.5 border-l border-b border-[#F4F0E8]/35" />
-            <span className="absolute bottom-6 right-6 h-1.5 w-1.5 border-r border-b border-[#F4F0E8]/35" />
-
-            {/* Center Stage: Razor-Sharp Geometric VSB Hairline Vector Monogram */}
-            <div
-              ref={monogramWrapRef}
-              className="absolute inset-0 flex items-center justify-center will-change-transform"
+            <svg
+              viewBox="0 0 1440 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full"
             >
-              <svg
-                id="preloader-vsb-monogram"
-                viewBox="0 0 180 64"
-                className="w-[152px] sm:w-[176px] h-auto overflow-visible"
+              <path
+                ref={topSilkPathRef}
+                fill="#08080A"
+                d="M0 0 L1440 0 L1440 100 Q720 100 0 100 Z"
+              />
+            </svg>
+
+            <div className="relative z-10 px-4">
+              <span
+                aria-hidden="true"
+                className="block font-display font-bold text-[clamp(2.2rem,11vw,7rem)] leading-[1.08] pb-[0.12em] tracking-[-0.03em] sm:tracking-[-0.04em] whitespace-nowrap text-transparent"
+                style={{ WebkitTextStroke: '1.25px rgba(244,240,232,0.22)' }}
               >
-                {/* V */}
-                <path
-                  ref={monoVRef}
-                  d="M16 14 L34 50 L52 14"
-                  fill="none"
-                  stroke="#F4F0E8"
-                  strokeWidth="1.6"
-                  strokeLinecap="square"
-                  strokeLinejoin="miter"
-                />
-                {/* S */}
-                <path
-                  ref={monoSRef}
-                  d="M106 18 C100 13, 82 13, 78 21 C74 29, 86 31, 93 33 C101 35, 110 38, 107 46 C103 53, 83 53, 76 47"
-                  fill="none"
-                  stroke="#F4F0E8"
-                  strokeWidth="1.6"
-                  strokeLinecap="square"
-                />
-                {/* B */}
-                <path
-                  ref={monoBRef}
-                  d="M128 14 L128 50 M128 14 L147 14 C156 14, 159 22, 154 27 C151 30, 145 31, 128 31 M128 31 L149 31 C159 31, 162 41, 156 46 C153 49, 146 50, 128 50"
-                  fill="none"
-                  stroke="#F4F0E8"
-                  strokeWidth="1.6"
-                  strokeLinecap="square"
-                />
-              </svg>
-            </div>
-
-            {/* Bottom Edge: 1px Progress Hairline + Tabular Counter + Muted #C83E2B Dot */}
-            <div
-              ref={bottomBarWrapRef}
-              className="absolute inset-x-6 sm:inset-x-10 bottom-7 flex items-center gap-4"
-            >
-              <div className="relative h-[1px] flex-1 bg-[#F4F0E8]/15 overflow-hidden">
-                <div
-                  ref={bottomProgressFillRef}
-                  className="h-full w-full bg-[#F4F0E8]/85 will-change-transform"
-                />
-              </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span
-                  ref={bottomCounterRef}
-                  className="text-[11px] font-medium tabular-nums tracking-[0.06em] text-[#F4F0E8]/80"
-                >
-                  00
-                </span>
-                <span className="h-1.5 w-1.5 rounded-full bg-[#C83E2B]" />
-              </div>
+                Vanshdeep
+              </span>
+              <span
+                ref={topFillRef}
+                className="absolute inset-0 px-4 font-display font-bold text-[clamp(2.2rem,11vw,7rem)] leading-[1.08] pb-[0.12em] tracking-[-0.03em] sm:tracking-[-0.04em] whitespace-nowrap text-[#F4F0E8]"
+                style={{ clipPath: 'inset(0 100% 0 0)' }}
+              >
+                Vanshdeep
+              </span>
             </div>
           </div>
+
+          {/* Bottom Obsidian Shutter (Singh Bagga cleanly visible below seam from Frame 0) */}
+          <div
+            ref={botShutterRef}
+            className="absolute bottom-0 inset-x-0 h-[50.5%] flex items-start justify-center pt-4 sm:pt-6 overflow-visible will-change-transform"
+          >
+            <svg
+              viewBox="0 0 1440 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+            >
+              <path
+                ref={botSilkPathRef}
+                fill="#08080A"
+                d="M0 0 Q720 0 1440 0 L1440 100 L0 100 Z"
+              />
+            </svg>
+
+            <div className="relative z-10 px-4">
+              <span
+                aria-hidden="true"
+                className="block font-serif italic font-normal text-[clamp(2.05rem,8vw,6.4rem)] leading-[1.08] pb-[0.12em] tracking-[-0.02em] whitespace-nowrap text-transparent"
+                style={{ WebkitTextStroke: '1.25px rgba(244,240,232,0.22)' }}
+              >
+                Singh Bagga
+              </span>
+              <span
+                ref={botFillRef}
+                className="absolute inset-0 px-4 font-serif italic font-normal text-[clamp(2.05rem,8vw,6.4rem)] leading-[1.08] pb-[0.12em] tracking-[-0.02em] whitespace-nowrap text-[#F4F0E8]"
+                style={{ clipPath: 'inset(0 100% 0 0)' }}
+              >
+                Singh Bagga
+              </span>
+            </div>
+          </div>
+
+          {/* Center 1px Horizon Hairline + #C83E2B/#e26d5c Laser Trace */}
+          <div
+            ref={seamWrapRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 inset-x-0 -translate-y-1/2 h-[1px] bg-[#F4F0E8]/15 z-20"
+          >
+            <div
+              ref={accentLaserRef}
+              className="h-[1.5px] w-full bg-gradient-to-r from-[#C83E2B] via-[#e26d5c] to-[#C83E2B] origin-left scale-x-0 will-change-transform"
+            />
+          </div>
+
+          {/* Quiet Tabular 00 -> 100 Counter Bottom-Right */}
+          <span
+            ref={bottomCounterRef}
+            className="pointer-events-none absolute bottom-7 right-7 sm:bottom-9 sm:right-11 z-30 font-mono text-xs sm:text-sm font-medium tabular-nums tracking-[0.12em] text-[#F4F0E8]/75"
+          >
+            00
+          </span>
         </div>
       )}
     </section>

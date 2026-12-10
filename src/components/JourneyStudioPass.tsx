@@ -67,6 +67,26 @@ export function JourneyStudioPass() {
         });
       }
 
+      // Masked vertical rise + subtle leftward slide on architectural milestone ledger rows
+      const items = section.querySelectorAll<HTMLElement>('[data-journey-item]');
+      items.forEach((el) => {
+        gsap.fromTo(
+          el,
+          { x: -24, opacity: 0 },
+          {
+            x: 0,
+            opacity: 1,
+            duration: 0.72,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 86%',
+              once: true,
+            },
+          }
+        );
+      });
+
       // Touch / Mobile Scroll-Scrubbed 3D Studio Pass Tilt + Diagonal Specular Foil Sweep
       const isCoarseMobile =
         window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 1024;
@@ -140,7 +160,7 @@ export function JourneyStudioPass() {
     <section
       id="journey"
       ref={sectionRef}
-      className="section-contain relative z-10 bg-[#F5F2EB] text-[#141312] border-t border-black/10 pt-24 md:pt-28 pb-28 sm:pb-32 scroll-mt-24"
+      className="section-contain relative z-10 bg-[#F5F2EB] text-[#141312] border-t border-black/10 pt-28 md:pt-36 pb-20 sm:pb-24 scroll-mt-24"
     >
       <div className="mx-auto max-w-[1440px] px-6 md:px-14 lg:pr-24">
         <div className="mb-14 flex flex-wrap items-baseline justify-between gap-4 border-b border-black/15 pb-6">
@@ -151,12 +171,12 @@ export function JourneyStudioPass() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start">
-          {/* Left Column (7 Cols): Scroll-Drawn Liquid #C83E2B Architectural Spine */}
+          {/* Left Column (7 Cols): Frameless Architectural Hairline Ledger + Shared 24px Spine */}
           <div ref={spineTrackRef} className="lg:col-span-7 relative">
             {/* Shared 24px Spine Gutter (exact x=12px center on mobile & desktop) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-8 bottom-6 w-6 z-0"
+              className="pointer-events-none absolute left-0 top-8 bottom-8 w-6 z-0"
             >
               <div
                 id="journey-spine-rail"
@@ -171,10 +191,10 @@ export function JourneyStudioPass() {
               </div>
             </div>
 
-            {/* Live Scroll Orb Layer (z-20, exact x=12px center so it nests concentrically inside nodes) */}
+            {/* Live Scroll Orb Layer (z-20, concentric with milestone rings) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-8 bottom-6 w-6 z-20"
+              className="pointer-events-none absolute left-0 top-8 bottom-8 w-6 z-20"
             >
               <div
                 id="journey-spine-tip"
@@ -184,12 +204,15 @@ export function JourneyStudioPass() {
               />
             </div>
 
-            <div className="space-y-6">
+            <div>
               {PORTFOLIO_DATA.journey.map((item, idx) => {
                 const isLit = idx <= activeNodeIdx;
                 return (
-                  <div key={item.id} className="relative pl-9 sm:pl-12">
-                    {/* Milestone Ring anchored to static row wrapper (exact x=12px center, immune to card hover lift) */}
+                  <div
+                    key={item.id}
+                    className="group relative pl-9 sm:pl-12"
+                  >
+                    {/* Milestone Ring anchored to static row wrapper (exact x=12px center) */}
                     <span
                       aria-hidden="true"
                       data-journey-node=""
@@ -200,15 +223,21 @@ export function JourneyStudioPass() {
                       }`}
                     />
 
+                    {/* Zero-Box Architectural Ledger Entry separated solely by whisper-thin hairlines */}
                     <article
-                      className={`journey-card relative rounded-xl p-6 transition-[transform,background-color,box-shadow] duration-300 hover:-translate-y-0.5 ${
-                        isLit
-                          ? 'bg-[#FFFFFF] shadow-[0_12px_36px_rgba(20,19,18,0.06)]'
-                          : 'bg-[#FAF8F3]/80 hover:bg-[#FFFFFF]'
-                      }`}
+                      data-journey-item=""
+                      className={`journey-card py-6 sm:py-7 border-b border-black/[0.10] ${
+                        idx === 0 ? 'border-t border-black/[0.10]' : ''
+                      } group-hover:border-black/25 transition-[padding,border-color] duration-300 group-hover:pl-2 will-change-transform`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
-                        <span className={isLit ? 'text-[#C83E2B] font-medium' : 'text-[#5C5852]'}>
+                        <span
+                          className={`transition-colors duration-300 ${
+                            isLit
+                              ? 'text-[#C83E2B] font-medium'
+                              : 'text-[#5C5852] group-hover:text-[#C83E2B]'
+                          }`}
+                        >
                           {item.organization}
                         </span>
                         <span className="text-[#6E6A63] tabular-nums">
@@ -216,10 +245,12 @@ export function JourneyStudioPass() {
                         </span>
                       </div>
 
-                      <h3 className="font-serif text-2xl sm:text-3xl leading-tight text-[#141312]">
+                      <h3 className="font-serif text-2xl sm:text-3xl leading-tight text-[#141312] group-hover:text-[#08080A] transition-colors">
                         {item.title}
                       </h3>
-                      <p className="text-sm leading-relaxed text-[#4A4742] mt-2.5">{item.detail}</p>
+                      <p className="text-sm leading-relaxed text-[#4A4742] mt-2.5 max-w-2xl">
+                        {item.detail}
+                      </p>
                     </article>
                   </div>
                 );
@@ -271,27 +302,24 @@ export function JourneyStudioPass() {
                 </span>
               </div>
 
+              {/* Seamless Transparent Portrait Directly Printed on Brushed-Titanium Pass (Zero Grey Box) */}
               <div className="relative z-10 flex items-center gap-5">
-                <div
-                  className="h-28 w-24 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-gradient-to-b from-[#1D1E23] to-[#0B0C0E]"
-                  style={{
-                    backgroundImage:
-                      'radial-gradient(circle at 50% 34%, rgba(244,240,232,0.16), rgba(10,11,13,0.96) 76%)',
-                  }}
-                >
+                <div className="relative h-28 w-24 shrink-0 overflow-hidden bg-transparent">
                   <img
                     src={PORTFOLIO_DATA.profile.portrait}
                     alt={PORTFOLIO_DATA.profile.name}
-                    className="h-full w-full object-cover object-top pt-1"
+                    className="h-full w-full object-cover object-top"
                     style={{
-                      filter: 'saturate(0.95)',
-                      maskImage: 'linear-gradient(to bottom, black 70%, transparent 100%)',
-                      WebkitMaskImage: 'linear-gradient(to bottom, black 70%, transparent 100%)',
+                      filter: 'contrast(1.04) saturate(0.96)',
+                      maskImage:
+                        'radial-gradient(ellipse 72% 84% at 50% 42%, black 55%, transparent 98%)',
+                      WebkitMaskImage:
+                        'radial-gradient(ellipse 72% 84% at 50% 42%, black 55%, transparent 98%)',
                     }}
                   />
                 </div>
                 <div>
-                  <h3 className="font-serif text-3xl leading-none text-[#F4F0E8]">
+                  <h3 className="font-serif text-lg leading-snug sm:text-2xl md:text-3xl sm:leading-none text-[#F4F0E8]">
                     {PORTFOLIO_DATA.profile.name}
                   </h3>
                   <p className="text-xs text-[#A6A198] mt-2">

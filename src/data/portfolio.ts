@@ -65,8 +65,7 @@ export const PORTFOLIO_DATA = {
     monogram: 'VSB',
     handle: 'VanshdeepSi',
     roleHeadline: 'Electronics & Computer Engineering · Full-Stack & Applied AI',
-    heroIntro:
-      'Electronics & Computer Engineering student at TIET crafting fast web products, interactive interfaces, and practical AI.',
+    heroIntro: 'Engineering student at TIET building interactive web & applied AI.',
     studioPassBio:
       'Currently studying at TIET Patiala, splitting time between shipping full-stack web apps, exploring creative frontend craft, and training applied ML models.',
     location: 'Patiala / Delhi, IN',
