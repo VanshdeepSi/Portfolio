@@ -23,11 +23,10 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
   const footerRef = useRef<HTMLElement>(null);
   const archPathRef = useRef<SVGPathElement>(null);
   const spotlightRef = useRef<HTMLDivElement>(null);
-
-  const pillWrapRef = useRef<HTMLDivElement>(null);
-  const rippleRef = useRef<HTMLSpanElement>(null);
-  const pillQuickX = useRef<((v: number) => void) | null>(null);
-  const pillQuickY = useRef<((v: number) => void) | null>(null);
+  const hairlineFillRef = useRef<HTMLSpanElement>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const copiedRef = useRef(false);
+  const hoveringEmailRef = useRef(false);
 
   const charRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const charQuickYs = useRef<Array<((v: number) => void) | null>>([]);
@@ -60,13 +59,14 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
   }, []);
 
   useEffect(() => {
-    if (pillWrapRef.current) {
-      pillQuickX.current = gsap.quickTo(pillWrapRef.current, 'x', { duration: 0.32, ease: 'power3.out' });
-      pillQuickY.current = gsap.quickTo(pillWrapRef.current, 'y', { duration: 0.32, ease: 'power3.out' });
-    }
     charQuickYs.current = charRefs.current.map((el) =>
       el ? gsap.quickTo(el, 'y', { duration: 0.38, ease: 'power3.out' }) : null
     );
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
   }, []);
 
   // Scroll-Scrubbed Architectural Horizon Curve & Lift from #F5F2EB into #08080A
@@ -103,16 +103,66 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
 
   const handleCopyEmail = (e?: React.MouseEvent) => {
     e?.preventDefault();
-    navigator.clipboard?.writeText(PORTFOLIO_DATA.profile.email).catch(() => {});
-    setCopied(true);
-    if (rippleRef.current) {
-      gsap.fromTo(
-        rippleRef.current,
-        { scale: 1, opacity: 0.75 },
-        { scale: 1.24, opacity: 0, duration: 0.55, ease: 'power2.out' }
-      );
+    const email = PORTFOLIO_DATA.profile.email;
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = email;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        // Ignore clipboard fallback errors
+      }
+    };
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(email).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
     }
-    window.setTimeout(() => setCopied(false), 2400);
+
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copiedRef.current = true;
+    setCopied(true);
+
+    const fill = hairlineFillRef.current;
+    if (fill) {
+      gsap.killTweensOf(fill);
+      gsap.set(fill, { scaleX: 1, transformOrigin: 'left center' });
+      gsap.to(fill, { scaleX: 0, duration: 2.0, ease: 'none' });
+    }
+
+    copyTimerRef.current = window.setTimeout(() => {
+      copiedRef.current = false;
+      setCopied(false);
+      copyTimerRef.current = null;
+      if (hairlineFillRef.current && hoveringEmailRef.current) {
+        gsap.to(hairlineFillRef.current, {
+          scaleX: 1,
+          duration: 0.35,
+          ease: 'power3.out',
+        });
+      }
+    }, 2000);
+  };
+
+  const handleEmailHover = (entering: boolean) => {
+    hoveringEmailRef.current = entering;
+    if (copiedRef.current || !hairlineFillRef.current) return;
+    gsap.killTweensOf(hairlineFillRef.current);
+    gsap.to(hairlineFillRef.current, {
+      scaleX: entering ? 1 : 0,
+      duration: entering ? 0.4 : 0.35,
+      ease: entering ? 'power3.out' : 'power2.out',
+    });
   };
 
   const handleWordmarkMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -179,15 +229,15 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
         <div className="relative z-10 mx-auto w-full max-w-[1440px] flex-1 flex flex-col justify-between px-6 md:px-14 lg:pr-24">
           {/* Compact Upper Split Editorial Arena */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start pb-6 md:pb-8 border-b border-white/15">
-            {/* Left Column: Compact Headline + Sculpted Magnetic Copy Pill + Direct Email */}
-            <div className="lg:col-span-7 space-y-4 sm:space-y-5">
+            {/* Left Column: Compact Headline + Monumental Typographic Click-to-Copy Email */}
+            <div className="lg:col-span-7">
               <p id="footer-availability" className="text-sm text-[#A6A198]">
                 Open to 2026–2027 SWE &amp; Applied AI roles
               </p>
 
               <h2
                 id="footer-headline"
-                className="font-display font-bold text-[clamp(2.3rem,4.3vw,4rem)] leading-[1.02] tracking-[-0.04em]"
+                className="mt-4 sm:mt-5 font-display font-bold text-[clamp(2.3rem,4.3vw,4rem)] leading-[1.02] tracking-[-0.04em]"
               >
                 Let’s build something
                 <br />
@@ -196,76 +246,58 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
                 </span>
               </h2>
 
-              <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-2 sm:pt-3">
-                <div
-                  ref={pillWrapRef}
-                  onMouseMove={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    const dx = (e.clientX - (r.left + r.width / 2)) * 0.18;
-                    const dy = (e.clientY - (r.top + r.height / 2)) * 0.18;
-                    pillQuickX.current?.(dx);
-                    pillQuickY.current?.(dy);
-                  }}
-                  onMouseLeave={() => {
-                    pillQuickX.current?.(0);
-                    pillQuickY.current?.(0);
-                  }}
-                  className="relative inline-flex shrink-0 will-change-transform"
+              <div className="mt-6 md:mt-7">
+                <button
+                  id="footer-copy-email-btn"
+                  type="button"
+                  onClick={handleCopyEmail}
+                  onMouseEnter={() => handleEmailHover(true)}
+                  onMouseLeave={() => handleEmailHover(false)}
+                  aria-label={`Copy email address ${PORTFOLIO_DATA.profile.email}`}
+                  className="group inline-flex max-w-full flex-col items-start text-left cursor-pointer focus:outline-none"
                 >
+                  <span className="block font-sans font-medium tracking-[-0.025em] leading-none text-[#F4F0E8] transition-colors duration-200 group-hover:text-[#FAF6F0] whitespace-nowrap text-[clamp(1.18rem,5.4vw,1.5rem)] md:text-[clamp(1.5rem,2.75vw,2.45rem)]">
+                    {PORTFOLIO_DATA.profile.email}
+                  </span>
+
+                  {/* Animated Signature Hairline Track */}
                   <span
-                    ref={rippleRef}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-full border border-[#e26d5c] opacity-0"
-                  />
-                  <button
-                    id="copy-email-pill"
-                    type="button"
-                    onClick={handleCopyEmail}
-                    className={`group relative overflow-hidden inline-flex items-center gap-2.5 h-11 px-5 rounded-full text-xs font-medium tracking-[0.02em] transition-colors duration-300 focus:outline-none ${
-                      copied
-                        ? 'bg-[#C83E2B] text-[#FAF6F0]'
-                        : 'bg-[#F4F0E8] text-[#08080A] hover:text-[#FAF6F0]'
-                    }`}
+                    className="relative mt-2.5 block h-[1px] w-full overflow-hidden bg-[#F4F0E8]/20"
                   >
                     <span
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute inset-0 rounded-full bg-[#C83E2B] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        copied ? 'translate-y-0' : 'translate-y-full group-hover:translate-y-0'
-                      }`}
+                      ref={hairlineFillRef}
+                      className="block h-full w-full bg-[#e26d5c] origin-left scale-x-0 will-change-transform"
                     />
-                    <span className="relative z-10 inline-flex items-center gap-2.5">
-                      {copied ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 shrink-0" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#C83E2B] group-hover:bg-[#FAF6F0] transition-colors duration-200 shrink-0" />
-                          <SlotRollText label="Copy email" />
-                          <Copy className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 transition-opacity duration-200 shrink-0" />
-                        </>
-                      )}
-                    </span>
-                  </button>
-                </div>
+                  </span>
 
-                <div className="space-y-1.5">
-                  <a
-                    href={`mailto:${PORTFOLIO_DATA.profile.email}`}
-                    onClick={handleCopyEmail}
-                    className="editorial-link font-serif text-[1.125rem] sm:text-2xl leading-tight text-[#F4F0E8] hover:text-[#e26d5c] transition-colors pb-1"
+                  {/* Kinetic Masked Status Label (Click/Tap to copy -> Copied) */}
+                  <span
+                    aria-live="polite"
+                    className="mt-2 block h-[1.35em] overflow-hidden text-[11px] md:text-xs font-medium tracking-[0.04em] leading-[1.35em]"
                   >
-                    {PORTFOLIO_DATA.profile.email}
-                  </a>
-                  <p className="text-[11px] text-[#78736C]">
-                    {copied
-                      ? 'Email copied to clipboard'
-                      : isTouch
-                        ? 'Tap button or address to copy'
-                        : 'Click button or address to copy'}
-                  </p>
-                </div>
+                    <span className="flex flex-col">
+                      <span
+                        className={`inline-flex h-[1.35em] shrink-0 items-center gap-1.5 transition-all duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          copied
+                            ? '-translate-y-full opacity-0'
+                            : 'translate-y-0 text-[#F4F0E8]/55 group-hover:text-[#F4F0E8]/90'
+                        }`}
+                      >
+                        <Copy className="w-3 h-3 shrink-0" />
+                        <span>{isTouch ? 'Tap to copy' : 'Click to copy'}</span>
+                      </span>
+                      <span
+                        className={`inline-flex h-[1.35em] shrink-0 items-center gap-1.5 text-[#e26d5c] transition-all duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          copied ? '-translate-y-full opacity-100' : 'translate-y-0 opacity-0'
+                        }`}
+                      >
+                        <Check className="w-3 h-3 shrink-0" />
+                        <span>Copied</span>
+                      </span>
+                    </span>
+                  </span>
+                </button>
               </div>
             </div>
 

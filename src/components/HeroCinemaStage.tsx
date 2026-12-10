@@ -35,6 +35,12 @@ const PORTRAIT_FRAG_SHADER = /* glsl */ `
   uniform float uTrailPower[8];
   uniform float uAspect;
 
+  uniform float uMobileMode;
+  uniform float uSweepProgress;
+  uniform vec2 uTouchPos;
+  uniform float uTouchPower;
+  uniform float uScrollReveal;
+
   uniform vec2 uPointer;
   uniform float uStrength;
   uniform float uTime;
@@ -81,21 +87,47 @@ const PORTRAIT_FRAG_SHADER = /* glsl */ `
       discard;
     }
 
-    // Tight Precision Analytical GLSL Metaball Spotlight (~40% tighter radius, razor-crisp ~2-3px edge)
-    float minD = 99.0;
-    for (int i = 0; i < 8; i++) {
-      float pw = clamp(uTrailPower[i], 0.0, 1.0);
-      if (pw > 0.01) {
-        vec2 delta = (finalUv - uTrail[i]) * vec2(uAspect, 1.0);
-        float radius = mix(0.006, 0.098, pw);
-        float d = length(delta) - radius;
-        minD = smin(minD, d, 0.042);
-      }
-    }
+    // Reveal Mask: Mobile uses zero-loop single-pass diagonal darkroom ribbon + finger lens + scroll sheen;
+    // Desktop preserves cursor-driven 8-node analytical GLSL metaballs untouched.
+    float reveal = 0.0;
+    float rimIntensity = 0.0;
 
-    float shear = (noise(finalUv * 18.0 + vec2(uTime * 0.55, -uTime * 0.38)) - 0.5) * 0.012;
-    float field = -minD + shear * step(minD, 0.025);
-    float reveal = smoothstep(-0.008, 0.008, field);
+    if (uMobileMode > 0.5) {
+      float diagCoord = (finalUv.x + (1.0 - finalUv.y)) * 0.5;
+      float sweepDist = abs(diagCoord - uSweepProgress);
+      float sweepBand = 1.0 - smoothstep(0.112, 0.142, sweepDist);
+      float sweepRim = smoothstep(0.105, 0.128, sweepDist) * (1.0 - smoothstep(0.128, 0.152, sweepDist));
+
+      float touchBand = 0.0;
+      float touchRim = 0.0;
+      if (uTouchPower > 0.004) {
+        vec2 tDelta = (finalUv - uTouchPos) * vec2(uAspect, 1.0);
+        float tDist = length(tDelta);
+        float tRad = 0.135 * clamp(uTouchPower, 0.0, 1.0);
+        touchBand = (1.0 - smoothstep(max(0.001, tRad - 0.012), tRad + 0.006, tDist)) * clamp(uTouchPower, 0.0, 1.0);
+        touchRim = smoothstep(max(0.0, tRad - 0.016), tRad, tDist) * (1.0 - smoothstep(tRad, tRad + 0.016, tDist)) * clamp(uTouchPower, 0.0, 1.0);
+      }
+
+      float scrollSheen = clamp(uScrollReveal * mix(0.76, 1.0, 1.0 - finalUv.y), 0.0, 0.85);
+      reveal = max(max(sweepBand, touchBand), scrollSheen);
+      rimIntensity = max(sweepRim, touchRim);
+    } else {
+      float minD = 99.0;
+      for (int i = 0; i < 8; i++) {
+        float pw = clamp(uTrailPower[i], 0.0, 1.0);
+        if (pw > 0.01) {
+          vec2 delta = (finalUv - uTrail[i]) * vec2(uAspect, 1.0);
+          float radius = mix(0.006, 0.098, pw);
+          float d = length(delta) - radius;
+          minD = smin(minD, d, 0.042);
+        }
+      }
+
+      float shear = (noise(finalUv * 18.0 + vec2(uTime * 0.55, -uTime * 0.38)) - 0.5) * 0.012;
+      float field = -minD + shear * step(minD, 0.025);
+      reveal = smoothstep(-0.008, 0.008, field);
+      rimIntensity = smoothstep(-0.014, 0.0, field) * (1.0 - smoothstep(0.0, 0.016, field));
+    }
 
     // Default Resting State: Gallery-grade Silver-Gelatin Editorial Monochrome
     float luma = dot(photo.rgb, vec3(0.299, 0.587, 0.114));
@@ -117,18 +149,19 @@ const PORTRAIT_FRAG_SHADER = /* glsl */ `
     // Vivid Natural Full-Color Studio Lift Inside Fluid Liquid Metaball Mask
     vec3 naturalColor = clamp(mix(vec3(0.5), photo.rgb * 1.04, 1.03), 0.0, 1.0);
 
-    // Whisper-subtle glowing 3D depth-contour hairlines inside revealed mask (~0.16 opacity)
-    float contour = smoothstep(0.93, 0.985, sin(depth * 46.0 - uTime * 1.1));
-    naturalColor = mix(naturalColor, mix(warmRim, coralAccent, 0.35), contour * 0.16);
+    // Whisper-subtle glowing 3D depth-contour hairlines inside revealed mask on desktop (~0.16 opacity)
+    if (uMobileMode < 0.5) {
+      float contour = smoothstep(0.93, 0.985, sin(depth * 46.0 - uTime * 1.1));
+      naturalColor = mix(naturalColor, mix(warmRim, coralAccent, 0.35), contour * 0.16);
+    }
 
     vec3 composed = mix(silverGelatin, naturalColor, reveal);
 
     // Whisper-thin ~2-3px optical glass rim refraction along razor-crisp reveal edge (zero hazy bloom)
-    float blobEdge = smoothstep(-0.014, 0.0, field) * (1.0 - smoothstep(0.0, 0.016, field));
     vec4 photoR = texture2D(uTexPhoto, clamp(finalUv + vec2(0.0025, 0.0), 0.002, 0.998));
     vec4 photoB = texture2D(uTexPhoto, clamp(finalUv - vec2(0.0025, 0.0), 0.002, 0.998));
     vec3 chromaDisp = vec3(photoR.r, photo.g, photoB.b);
-    composed = mix(composed, mix(chromaDisp, warmRim, 0.20), blobEdge * 0.24);
+    composed = mix(composed, mix(chromaDisp, warmRim, 0.20), rimIntensity * 0.24);
 
     gl_FragColor = vec4(composed, cleanAlpha);
   }
@@ -184,7 +217,14 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
   const lastSpawnPosRef = useRef({ u: 0.5, v: 0.5, t: 0, active: false });
 
   const touchActiveRef = useRef(false);
-  const lastTouchEndRef = useRef(0);
+  const mobileTouchPosRef = useRef({ u: 0.5, v: 0.5 });
+  const mobileTouchPowerRef = useRef(0);
+  const mobileSweepRef = useRef(-0.4);
+  const mobileSweepActiveRef = useRef(false);
+  const mobileSweepTweenRef = useRef<gsap.core.Tween | null>(null);
+  const mobileScrollRevealRef = useRef(0);
+  const needsRenderRef = useRef(true);
+  const wakeRenderRef = useRef<() => void>(() => {});
   const layoutCacheRef = useRef({ scrollRatio: 0, isCoarse: false });
 
   const pointerRef = useRef({
@@ -468,8 +508,18 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
         return tex;
       };
 
-      photoTex = configureTex(loader.load(PORTFOLIO_DATA.profile.portrait));
-      depthTex = configureTex(loader.load('/assets/portrait-depth.png'));
+      photoTex = configureTex(
+        loader.load(PORTFOLIO_DATA.profile.portrait, () => {
+          needsRenderRef.current = true;
+          wakeRenderRef.current();
+        })
+      );
+      depthTex = configureTex(
+        loader.load('/assets/portrait-depth.png', () => {
+          needsRenderRef.current = true;
+          wakeRenderRef.current();
+        })
+      );
 
       material = new THREE.ShaderMaterial({
         vertexShader: PORTRAIT_VERT_SHADER,
@@ -482,6 +532,11 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
           uTrail: { value: trailPtsRef.current },
           uTrailPower: { value: trailPowerRef.current },
           uAspect: { value: 1.0 },
+          uMobileMode: { value: 0.0 },
+          uSweepProgress: { value: -0.4 },
+          uTouchPos: { value: new THREE.Vector2(0.5, 0.5) },
+          uTouchPower: { value: 0.0 },
+          uScrollReveal: { value: 0.0 },
           uPointer: { value: new THREE.Vector2(0, 0) },
           uStrength: { value: 0.024 },
           uTime: { value: 0 },
@@ -503,22 +558,38 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       material.uniforms.uAspect.value = w / h;
+      needsRenderRef.current = true;
     };
     updateGlSize();
 
     const updateLayoutCache = () => {
-      layoutCacheRef.current.isCoarse =
+      const wasCoarse = layoutCacheRef.current.isCoarse;
+      const nextCoarse =
         window.matchMedia('(pointer: coarse)').matches ||
         ('ontouchstart' in window && window.innerWidth < 1024);
+      layoutCacheRef.current.isCoarse = nextCoarse;
       layoutCacheRef.current.scrollRatio = Math.min(
         1.25,
         Math.max(0, window.scrollY / Math.max(1, window.innerHeight))
       );
+      if (nextCoarse) {
+        mobileScrollRevealRef.current = Math.min(0.85, Math.max(0, (window.scrollY / 240) * 0.85));
+      } else {
+        mobileScrollRevealRef.current = 0;
+      }
+      if (material) {
+        material.uniforms.uMobileMode.value = nextCoarse ? 1.0 : 0.0;
+        material.uniforms.uScrollReveal.value = mobileScrollRevealRef.current;
+      }
       charCenterXsRef.current = heroCharRefs.current.map((ch) => {
         if (!ch) return -9999;
         const r = ch.getBoundingClientRect();
         return r.left + r.width / 2;
       });
+      if (wasCoarse !== nextCoarse) {
+        needsRenderRef.current = true;
+        wakeRenderRef.current();
+      }
     };
     updateLayoutCache();
     document.fonts?.ready?.then(updateLayoutCache);
@@ -528,12 +599,14 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
         ? new ResizeObserver(() => {
             updateGlSize();
             updateLayoutCache();
+            wakeRenderRef.current();
           })
         : null;
     ro?.observe(heroEl);
     ro?.observe(glHost);
 
     const onPointerMove = (e: PointerEvent) => {
+      if (layoutCacheRef.current.isCoarse || e.pointerType === 'touch') return;
       const rect = heroEl.getBoundingClientRect();
       const px = (e.clientX - rect.left) / Math.max(1, rect.width);
       const py = (e.clientY - rect.top) / Math.max(1, rect.height);
@@ -584,6 +657,15 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
         1.25,
         Math.max(0, window.scrollY / Math.max(1, window.innerHeight))
       );
+      if (layoutCacheRef.current.isCoarse) {
+        const nextReveal = Math.min(0.85, Math.max(0, (window.scrollY / 240) * 0.85));
+        if (Math.abs(nextReveal - mobileScrollRevealRef.current) > 0.002) {
+          mobileScrollRevealRef.current = nextReveal;
+          needsRenderRef.current = true;
+        }
+        needsRenderRef.current = true;
+        wakeRenderRef.current();
+      }
       charCenterXsRef.current = heroCharRefs.current.map((ch) => {
         if (!ch) return -9999;
         const r = ch.getBoundingClientRect();
@@ -599,7 +681,12 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     if ('IntersectionObserver' in window) {
       io = new IntersectionObserver(
         (entries) => {
-          heroVisibleRef.current = entries[0]?.isIntersecting ?? true;
+          const isVis = entries[0]?.isIntersecting ?? true;
+          heroVisibleRef.current = isVis;
+          if (isVis) {
+            needsRenderRef.current = true;
+            wakeRenderRef.current();
+          }
         },
         { threshold: 0.01 }
       );
@@ -608,18 +695,32 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
 
     let rafId = 0;
     let lastTime = performance.now();
-    let mobileAutoSweepTimer = 0;
+
+    const applyDepthParallax = (scrollRatio: number, px: number, py: number) => {
+      const backScrollY = scrollRatio * 42;
+      const portraitScrollY = scrollRatio * 14;
+      const frontScrollY = scrollRatio * -26;
+
+      if (layerBackRef.current) {
+        layerBackRef.current.style.transform = `translate3d(${(px * -10).toFixed(1)}px, ${(py * 8).toFixed(1)}px, 0)`;
+      }
+      if (layerTypeBackRef.current) {
+        layerTypeBackRef.current.style.transform = `translate3d(${(px * -14).toFixed(1)}px, ${(py * 8 + backScrollY).toFixed(1)}px, 0)`;
+      }
+      if (layerCutoutRef.current) {
+        layerCutoutRef.current.style.transform = `perspective(1200px) rotateY(${(px * 3.5).toFixed(2)}deg) rotateX(${(py * -3.5).toFixed(2)}deg) translate3d(${(px * 7).toFixed(1)}px, ${(py * -6 + portraitScrollY).toFixed(1)}px, 0)`;
+      }
+      if (layerTypeFrontRef.current) {
+        layerTypeFrontRef.current.style.transform = `translate3d(${(px * 16).toFixed(1)}px, ${(py * -9 + frontScrollY).toFixed(1)}px, 0)`;
+      }
+    };
 
     const tick = (now: number) => {
-      rafId = requestAnimationFrame(tick);
+      rafId = 0;
       if (!heroVisibleRef.current) {
         lastTime = now;
         return;
       }
-
-      const wPerf = window as unknown as { __perfTicks?: { heroGl: number; matter: number } };
-      if (!wPerf.__perfTicks) wPerf.__perfTicks = { heroGl: 0, matter: 0 };
-      wPerf.__perfTicks.heroGl += 1;
 
       const dt = Math.min(0.05, Math.max(0.004, (now - lastTime) / 1000));
       lastTime = now;
@@ -628,19 +729,67 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       const { scrollRatio, isCoarse } = layoutCacheRef.current;
       const p = pointerRef.current;
 
-      // Mobile / Touch: gentle autonomous 3D depth sway + dt-normalized metaball key-light sweep
-      if (isCoarse && introDoneRef.current && !touchActiveRef.current && now - lastTouchEndRef.current > 1800) {
-        p.tx = Math.sin(tSec * 0.68) * 0.32;
-        p.ty = Math.cos(tSec * 0.52) * 0.20;
-        if (now - mobileAutoSweepTimer > 65) {
-          mobileAutoSweepTimer = now;
-          const su = 0.5 + 0.16 * Math.sin(tSec * 0.85);
-          const sv = 0.62 + 0.12 * Math.sin(tSec * 1.45);
-          pushTrailNode(su, sv, 0.92);
+      if (isCoarse) {
+        // Mobile demand-driven loop: runs strictly during darkroom entrance sweep, touch/decay, or scroll
+        if (touchActiveRef.current) {
+          mobileTouchPowerRef.current = Math.min(1.0, mobileTouchPowerRef.current + dt * 10.0);
+        } else if (mobileTouchPowerRef.current > 0) {
+          mobileTouchPowerRef.current = Math.max(0, mobileTouchPowerRef.current - dt / 0.35);
+          if (mobileTouchPowerRef.current === 0) {
+            p.tx = 0;
+            p.ty = 0;
+          }
         }
+
+        const lerpAmt = 1 - Math.exp(-9.0 * dt);
+        p.x += (p.tx - p.x) * lerpAmt;
+        p.y += (p.ty - p.y) * lerpAmt;
+
+        if (!touchActiveRef.current && Math.abs(p.tx) < 0.001 && Math.abs(p.x) < 0.002) p.x = 0;
+        if (!touchActiveRef.current && Math.abs(p.ty) < 0.001 && Math.abs(p.y) < 0.002) p.y = 0;
+
+        if (material && renderer && scene && camera) {
+          material.uniforms.uMobileMode.value = 1.0;
+          material.uniforms.uSweepProgress.value = mobileSweepRef.current;
+          material.uniforms.uTouchPos.value.set(
+            mobileTouchPosRef.current.u,
+            mobileTouchPosRef.current.v
+          );
+          material.uniforms.uTouchPower.value = mobileTouchPowerRef.current;
+          material.uniforms.uScrollReveal.value = mobileScrollRevealRef.current;
+          material.uniforms.uPointer.value.set(p.x, p.y);
+          material.uniforms.uTime.value = tSec;
+
+          const wPerf = window as unknown as { __perfTicks?: { heroGl: number; matter: number } };
+          if (!wPerf.__perfTicks) wPerf.__perfTicks = { heroGl: 0, matter: 0 };
+          wPerf.__perfTicks.heroGl += 1;
+
+          renderer.render(scene, camera);
+        }
+        needsRenderRef.current = false;
+
+        applyDepthParallax(scrollRatio, p.x, p.y);
+
+        const stillMoving =
+          mobileSweepActiveRef.current ||
+          touchActiveRef.current ||
+          mobileTouchPowerRef.current > 0.001 ||
+          Math.abs(p.x - p.tx) > 0.002 ||
+          Math.abs(p.y - p.ty) > 0.002;
+
+        if (stillMoving && heroVisibleRef.current) {
+          rafId = requestAnimationFrame(tick);
+        }
+        return;
       }
 
-      // dt-normalized metaball power decay (consistent across 60Hz, 90Hz, 120Hz)
+      // Desktop continuous 60fps cursor-driven GLSL metaball path (untouched)
+      rafId = requestAnimationFrame(tick);
+
+      const wPerf = window as unknown as { __perfTicks?: { heroGl: number; matter: number } };
+      if (!wPerf.__perfTicks) wPerf.__perfTicks = { heroGl: 0, matter: 0 };
+      wPerf.__perfTicks.heroGl += 1;
+
       const pw = trailPowerRef.current;
       const decayRate = dt * 1.32;
       for (let i = 0; i < TRAIL_COUNT; i++) {
@@ -652,30 +801,15 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       p.y += (p.ty - p.y) * lerpAmt;
 
       if (material && renderer && scene && camera) {
+        material.uniforms.uMobileMode.value = 0.0;
         material.uniforms.uPointer.value.set(p.x, p.y);
         material.uniforms.uTime.value = tSec;
         renderer.render(scene, camera);
       }
 
-      // GPU-composited scroll + pointer depth parallax
-      const backScrollY = scrollRatio * 42;
-      const portraitScrollY = scrollRatio * 14;
-      const frontScrollY = scrollRatio * -26;
+      applyDepthParallax(scrollRatio, p.x, p.y);
 
-      if (layerBackRef.current) {
-        layerBackRef.current.style.transform = `translate3d(${(p.x * -10).toFixed(1)}px, ${(p.y * 8).toFixed(1)}px, 0)`;
-      }
-      if (layerTypeBackRef.current) {
-        layerTypeBackRef.current.style.transform = `translate3d(${(p.x * -14).toFixed(1)}px, ${(p.y * 8 + backScrollY).toFixed(1)}px, 0)`;
-      }
-      if (layerCutoutRef.current) {
-        layerCutoutRef.current.style.transform = `perspective(1200px) rotateY(${(p.x * 3.5).toFixed(2)}deg) rotateX(${(p.y * -3.5).toFixed(2)}deg) translate3d(${(p.x * 7).toFixed(1)}px, ${(p.y * -6 + portraitScrollY).toFixed(1)}px, 0)`;
-      }
-      if (layerTypeFrontRef.current) {
-        layerTypeFrontRef.current.style.transform = `translate3d(${(p.x * 16).toFixed(1)}px, ${(p.y * -9 + frontScrollY).toFixed(1)}px, 0)`;
-      }
-
-      if (introDoneRef.current && p.clientX > -1000 && !isCoarse) {
+      if (introDoneRef.current && p.clientX > -1000) {
         const centers = charCenterXsRef.current;
         for (let i = 0; i < HERO_NAME_CHARS.length; i++) {
           const ch = heroCharRefs.current[i];
@@ -689,10 +823,18 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       }
     };
 
+    wakeRenderRef.current = () => {
+      if (!rafId && heroVisibleRef.current) {
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
     rafId = requestAnimationFrame(tick);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
       io?.disconnect();
       ro?.disconnect();
       heroEl.removeEventListener('pointermove', onPointerMove);
@@ -706,6 +848,60 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       renderer?.dispose();
     };
   }, []);
+
+  // Mobile Arrival Choreography: single 1.5s Diagonal Darkroom Key-Light Sweep (-0.4 -> 1.4) when shutter opens
+  useEffect(() => {
+    mobileSweepTweenRef.current?.kill();
+    mobileSweepTweenRef.current = null;
+
+    if (introActive) {
+      mobileSweepRef.current = -0.4;
+      mobileSweepActiveRef.current = false;
+      needsRenderRef.current = true;
+      wakeRenderRef.current();
+      return;
+    }
+
+    if (!layoutCacheRef.current.isCoarse) return;
+
+    const sweepObj = { progress: -0.4 };
+    mobileSweepRef.current = -0.4;
+    mobileSweepActiveRef.current = true;
+    needsRenderRef.current = true;
+    wakeRenderRef.current();
+
+    mobileSweepTweenRef.current = gsap.to(sweepObj, {
+      progress: 1.4,
+      duration: 1.5,
+      ease: 'power2.inOut',
+      onUpdate: () => {
+        mobileSweepRef.current = sweepObj.progress;
+        const arc = Math.sin(Math.max(0, Math.min(1, (sweepObj.progress + 0.4) / 1.8)) * Math.PI);
+        if (!touchActiveRef.current) {
+          pointerRef.current.tx = arc * 0.18;
+          pointerRef.current.ty = arc * -0.10;
+        }
+        needsRenderRef.current = true;
+        wakeRenderRef.current();
+      },
+      onComplete: () => {
+        mobileSweepRef.current = 1.4;
+        mobileSweepActiveRef.current = false;
+        if (!touchActiveRef.current) {
+          pointerRef.current.tx = 0;
+          pointerRef.current.ty = 0;
+        }
+        needsRenderRef.current = true;
+        wakeRenderRef.current();
+      },
+    });
+
+    return () => {
+      mobileSweepTweenRef.current?.kill();
+      mobileSweepTweenRef.current = null;
+      mobileSweepActiveRef.current = false;
+    };
+  }, [introActive]);
 
   const handlePortraitMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -730,12 +926,23 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     if (!touch) return;
     touchActiveRef.current = true;
     const r = e.currentTarget.getBoundingClientRect();
-    const u = (touch.clientX - r.left) / Math.max(1, r.width);
-    const nyHtml = (touch.clientY - r.top) / Math.max(1, r.height);
+    const u = Math.max(0, Math.min(1, (touch.clientX - r.left) / Math.max(1, r.width)));
+    const nyHtml = Math.max(0, Math.min(1, (touch.clientY - r.top) / Math.max(1, r.height)));
     const v = 1.0 - nyHtml;
+    mobileTouchPosRef.current = { u, v };
+    mobileTouchPowerRef.current = 1.0;
     pointerRef.current.tx = Math.max(-1, Math.min(1, u * 2 - 1));
     pointerRef.current.ty = Math.max(-1, Math.min(1, -(nyHtml * 2 - 1)));
-    pushTrailNode(Math.max(0, Math.min(1, u)), Math.max(0, Math.min(1, v)), 1.0);
+    needsRenderRef.current = true;
+    wakeRenderRef.current();
+  };
+
+  const handlePortraitTouchEnd = () => {
+    touchActiveRef.current = false;
+    pointerRef.current.tx = 0;
+    pointerRef.current.ty = 0;
+    needsRenderRef.current = true;
+    wakeRenderRef.current();
   };
 
   return (
@@ -828,10 +1035,8 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
                 }}
                 onTouchStart={handlePortraitTouch}
                 onTouchMove={handlePortraitTouch}
-                onTouchEnd={() => {
-                  touchActiveRef.current = false;
-                  lastTouchEndRef.current = performance.now();
-                }}
+                onTouchEnd={handlePortraitTouchEnd}
+                onTouchCancel={handlePortraitTouchEnd}
                 className="relative h-full w-full md:cursor-none"
                 style={{ touchAction: 'pan-y' }}
               >
