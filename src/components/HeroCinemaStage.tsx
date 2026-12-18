@@ -170,9 +170,16 @@ const PORTRAIT_FRAG_SHADER = /* glsl */ `
 interface Props {
   replayTrigger: number;
   onIntroLockChange: (locked: boolean) => void;
+  onIntroPartingChange?: (parting: boolean) => void;
+  onNavigate?: (targetId: string) => void;
 }
 
-export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
+export function HeroCinemaStage({
+  replayTrigger,
+  onIntroLockChange,
+  onIntroPartingChange,
+  onNavigate,
+}: Props) {
   const heroSectionRef = useRef<HTMLElement>(null);
   const heroSettleRef = useRef<HTMLDivElement>(null);
   const portraitGlHostRef = useRef<HTMLDivElement>(null);
@@ -257,8 +264,26 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     }
   }, []);
 
+  // Ensure preloader unlocks cleanly only on true unmount
+  useEffect(() => {
+    return () => {
+      onIntroPartingChange?.(true);
+      onIntroLockChange(false);
+    };
+  }, [onIntroLockChange, onIntroPartingChange]);
+
+  // Synchronously remount #split-ink-shutter before paint on initial load & every Replay intro
+  useLayoutEffect(() => {
+    introDoneRef.current = false;
+    setIntroActive(true);
+    onIntroLockChange(true);
+    onIntroPartingChange?.(false);
+  }, [replayTrigger, onIntroLockChange, onIntroPartingChange]);
+
   // PHASE 1 & 2: EDITORIAL SPLIT-NAME INK & SILK-CURVE SHUTTER (~1.9s, ZERO CLIPPING ON MOBILE/DESKTOP)
   useLayoutEffect(() => {
+    if (!introActive) return;
+
     const preWrap = preloaderWrapRef.current;
     const topShutter = topShutterRef.current;
     const botShutter = botShutterRef.current;
@@ -283,10 +308,6 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     ) {
       return;
     }
-
-    introDoneRef.current = false;
-    setIntroActive(true);
-    onIntroLockChange(true);
 
     const silkCurveObj = { val: 0 };
     const counterObj = { val: 0 };
@@ -325,6 +346,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
         gsap.set(heroSettle, { clearProps: 'transform' });
         introDoneRef.current = true;
         setIntroActive(false);
+        onIntroPartingChange?.(true);
         onIntroLockChange(false);
       },
     });
@@ -367,6 +389,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
       // Phase 2 (1.04s -> 1.90s): Part cleanly with elastic silk curve straight into Hero
       .add(() => {
         preWrap.style.backgroundColor = 'transparent';
+        onIntroPartingChange?.(true);
       }, 1.04)
       .to(
         [seamWrap, counterEl],
@@ -429,9 +452,8 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     return () => {
       tl.kill();
       gsap.set(heroSettle, { clearProps: 'transform' });
-      onIntroLockChange(false);
     };
-  }, [replayTrigger, onIntroLockChange]);
+  }, [replayTrigger, introActive, onIntroLockChange, onIntroPartingChange]);
 
   const completeIntroSilently = () => {
     if (!introActive) return;
@@ -439,6 +461,7 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
     if (heroSettleRef.current) gsap.set(heroSettleRef.current, { clearProps: 'transform' });
     introDoneRef.current = true;
     setIntroActive(false);
+    onIntroPartingChange?.(true);
     onIntroLockChange(false);
   };
 
@@ -1098,6 +1121,12 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
           {/* Magnetic Orbital Scroll Badge */}
           <a
             href="#kinetic-marquee"
+            onClick={(e) => {
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate('kinetic-marquee');
+              }
+            }}
             onMouseMove={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               const dx = (e.clientX - (r.left + r.width / 2)) * 0.25;
@@ -1157,17 +1186,27 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
           ref={preloaderWrapRef}
           role="status"
           aria-label="Loading portfolio"
-          className="fixed inset-0 h-[100lvh] min-h-[100dvh] w-full z-[9999] bg-[#08080A] overflow-hidden cursor-pointer select-none will-change-transform"
+          className="fixed inset-x-0 -top-12 -bottom-24 h-[calc(100lvh+144px)] min-h-[calc(100dvh+144px)] w-full z-[9999] bg-[#08080A] overflow-hidden cursor-pointer select-none will-change-transform"
         >
-          <span aria-hidden="true" className="pointer-events-none fixed top-6 left-6 h-2 w-2 border-l border-t border-[#F4F0E8]/30 z-30" />
-          <span aria-hidden="true" className="pointer-events-none fixed top-6 right-6 h-2 w-2 border-r border-t border-[#F4F0E8]/30 z-30" />
-          <span aria-hidden="true" className="pointer-events-none fixed bottom-6 left-6 h-2 w-2 border-l border-b border-[#F4F0E8]/30 z-30" />
-          <span aria-hidden="true" className="pointer-events-none fixed bottom-6 right-6 h-2 w-2 border-r border-b border-[#F4F0E8]/30 z-30" />
+          {/* Viewport-Aligned Registration Ticks & Counter (Stays Cleanly Inside Visible Screen) */}
+          <div className="pointer-events-none fixed inset-0 h-[100dvh] z-30">
+            <span aria-hidden="true" className="absolute top-6 left-6 h-2 w-2 border-l border-t border-[#F4F0E8]/30" />
+            <span aria-hidden="true" className="absolute top-6 right-6 h-2 w-2 border-r border-t border-[#F4F0E8]/30" />
+            <span aria-hidden="true" className="absolute bottom-6 left-6 h-2 w-2 border-l border-b border-[#F4F0E8]/30" />
+            <span aria-hidden="true" className="absolute bottom-6 right-6 h-2 w-2 border-r border-b border-[#F4F0E8]/30" />
+            <span
+              ref={bottomCounterRef}
+              className="absolute bottom-7 right-7 sm:bottom-9 sm:right-11 font-mono text-xs sm:text-sm font-medium tabular-nums tracking-[0.12em] text-[#F4F0E8]/75"
+            >
+              00
+            </span>
+          </div>
 
-          {/* Top Obsidian Shutter (Vanshdeep cleanly visible from Frame 0 on all screens) */}
+          {/* Top Obsidian Shutter (Extends -48px past overscroll, seam aligned to 50dvh center) */}
           <div
             ref={topShutterRef}
-            className="absolute top-0 inset-x-0 h-[50.5%] flex items-end justify-center pb-4 sm:pb-6 overflow-visible will-change-transform"
+            style={{ top: 0, height: 'calc(3rem + 50dvh + 2px)' }}
+            className="absolute inset-x-0 flex items-end justify-center pb-4 sm:pb-6 overflow-visible will-change-transform"
           >
             <svg
               viewBox="0 0 1440 100"
@@ -1200,10 +1239,11 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
             </div>
           </div>
 
-          {/* Bottom Obsidian Shutter (Singh Bagga cleanly visible below seam from Frame 0) */}
+          {/* Bottom Obsidian Shutter (Seam at 50dvh center, extends -bottom-24 past iOS Safari bar) */}
           <div
             ref={botShutterRef}
-            className="absolute bottom-0 inset-x-0 h-[50.5%] flex items-start justify-center pt-4 sm:pt-6 overflow-visible will-change-transform"
+            style={{ top: 'calc(3rem + 50dvh - 2px)', bottom: 0 }}
+            className="absolute inset-x-0 flex items-start justify-center pt-4 sm:pt-6 overflow-visible will-change-transform"
           >
             <svg
               viewBox="0 0 1440 100"
@@ -1240,21 +1280,14 @@ export function HeroCinemaStage({ replayTrigger, onIntroLockChange }: Props) {
           <div
             ref={seamWrapRef}
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 inset-x-0 -translate-y-1/2 h-[1px] bg-[#F4F0E8]/15 z-20"
+            style={{ top: 'calc(3rem + 50dvh)' }}
+            className="pointer-events-none absolute inset-x-0 -translate-y-1/2 h-[1px] bg-[#F4F0E8]/15 z-20"
           >
             <div
               ref={accentLaserRef}
               className="h-[1.5px] w-full bg-gradient-to-r from-[#C83E2B] via-[#e26d5c] to-[#C83E2B] origin-left scale-x-0 will-change-transform"
             />
           </div>
-
-          {/* Quiet Tabular 00 -> 100 Counter Bottom-Right */}
-          <span
-            ref={bottomCounterRef}
-            className="pointer-events-none absolute bottom-7 right-7 sm:bottom-9 sm:right-11 z-30 font-mono text-xs sm:text-sm font-medium tabular-nums tracking-[0.12em] text-[#F4F0E8]/75"
-          >
-            00
-          </span>
         </div>
       )}
     </section>

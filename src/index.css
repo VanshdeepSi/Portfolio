@@ -7,7 +7,7 @@
   body {
     margin: 0;
     padding: 0;
-    background-color: #070708;
+    background-color: #08080A;
     color: #f4f0e8;
     font-family: 'General Sans', 'Plus Jakarta Sans', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
@@ -70,9 +70,11 @@
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
 }
 
-.editorial-link:hover::after {
-  transform: scaleX(1);
-  opacity: 1;
+@media (hover: hover) {
+  .editorial-link:hover::after {
+    transform: scaleX(1);
+    opacity: 1;
+  }
 }
 
 @keyframes slow-spin {

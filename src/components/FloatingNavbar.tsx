@@ -148,14 +148,14 @@ export function FloatingNavbar({
                   type="button"
                   aria-label={item.label}
                   onClick={() => handleLinkClick(item.targetId)}
-                  className={`group relative px-3.5 py-1.5 rounded-full transition-[background-color,color,box-shadow] duration-300 ${
+                  className={`group relative px-3.5 py-1.5 rounded-full touch-manipulation transition-[background-color,color,box-shadow] duration-300 ${
                     active
                       ? isLight
                         ? 'bg-[#141312] text-[#FAF7F0] shadow-sm'
                         : 'bg-[#F4F0E8] text-[#070708] shadow-sm'
                       : isLight
-                        ? 'text-[#4D4A45] hover:text-[#141312]'
-                        : 'text-[#A6A198] hover:text-[#F4F0E8]'
+                        ? 'text-[#4D4A45] [@media(hover:hover)]:hover:text-[#141312]'
+                        : 'text-[#A6A198] [@media(hover:hover)]:hover:text-[#F4F0E8]'
                   }`}
                 >
                   <SlotRollText
@@ -232,9 +232,9 @@ export function FloatingNavbar({
                 key={item.id}
                 type="button"
                 onClick={() => handleLinkClick(item.targetId)}
-                className="w-full text-left flex items-baseline justify-between border-b border-white/10 pb-3.5 group"
+                className="w-full text-left flex items-baseline justify-between border-b border-white/10 pb-3.5 group touch-manipulation"
               >
-                <span className="font-serif text-4xl group-hover:text-[#C83E2B] transition-colors">
+                <span className="font-serif text-4xl [@media(hover:hover)]:group-hover:text-[#C83E2B] transition-colors">
                   {item.label}
                 </span>
               </button>

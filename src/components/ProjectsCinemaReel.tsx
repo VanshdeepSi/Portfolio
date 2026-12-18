@@ -45,7 +45,7 @@ function getMobileChromaticCard(id: string, theme: ProjectTheme): MobileChromati
   switch (id) {
     case 'thapar-elc':
       return {
-        bg: '#EFECE4',
+        bg: '#F0EFEA',
         accent: '#1D4ED8',
         ink: '#141312',
         muted: '#5C5852',
@@ -322,12 +322,12 @@ export function ProjectsCinemaReel({
         const sentinel = mobileSentinelRefs.current[idx] ?? el;
         if (!el || !sentinel) return;
 
-        // Smooth chromatic entrance from opacity 0.85 + scale 0.96 -> full opacity 1 + scale 1 (zero washed-out fade)
+        // 100% solid opaque transform-only stack entrance (never fade opacity over a sticky card underneath)
+        gsap.set(el, { opacity: 1 });
         gsap.fromTo(
           el,
-          { opacity: 0.85, scale: 0.96, y: 24 },
+          { scale: 0.96, y: 24 },
           {
-            opacity: 1,
             scale: 1,
             y: 0,
             ease: 'power2.out',
@@ -859,9 +859,11 @@ export function ProjectsCinemaReel({
                             borderColor: mobPalette.hairline,
                             color: mobPalette.ink,
                             zIndex: 10 + idx,
+                            isolation: 'isolate',
+                            opacity: 1,
                           }
                     }
-                    className={`featured-build-card group sticky top-[112px] lg:static w-full lg:w-[min(68vw,820px)] lg:h-full flex flex-col justify-between shrink-0 cursor-pointer transition-opacity duration-300 rounded-2xl border p-4 sm:p-5 shadow-[0_24px_56px_rgba(0,0,0,0.34)] lg:rounded-none lg:border-0 lg:p-0 lg:shadow-none ${
+                    className={`featured-build-card group sticky top-[112px] lg:static w-full lg:w-[min(68vw,820px)] lg:h-full flex flex-col justify-between shrink-0 cursor-pointer lg:transition-opacity lg:duration-300 rounded-2xl border p-4 sm:p-5 shadow-[0_24px_56px_rgba(0,0,0,0.34)] lg:rounded-none lg:border-0 lg:p-0 lg:shadow-none ${
                       isCentered ? 'lg:opacity-100' : 'lg:opacity-55'
                     }`}
                   >
@@ -908,9 +910,11 @@ export function ProjectsCinemaReel({
                               'radial-gradient(ellipse 85% 75% at 50% 45%, rgba(56,189,248,0.16), #0E151E 75%)',
                             boxShadow: '0 22px 60px rgba(56, 189, 248, 0.10)',
                           }
-                        : undefined
+                        : !isDesktop
+                          ? { backgroundColor: mobPalette.bg }
+                          : undefined
                     }
-                    className={`group/media relative flex-1 min-h-[160px] max-h-[48vh] mb-4 rounded-xl overflow-hidden bg-black/20 transform-gpu transition-transform duration-200 ease-out will-change-transform ${
+                    className={`group/media relative flex-1 min-h-[160px] max-h-[48vh] mb-4 rounded-xl overflow-hidden bg-[#121215] lg:bg-black/20 transform-gpu transition-transform duration-200 ease-out will-change-transform ${
                       slideLight
                         ? ''
                         : project.id === 'the-mentalist'
@@ -952,9 +956,11 @@ export function ProjectsCinemaReel({
                         isXray ? 'opacity-100' : 'opacity-0 pointer-events-none'
                       }`}
                       style={{
-                        backgroundColor: slideLight
-                          ? 'rgba(239, 236, 228, 0.95)'
-                          : 'rgba(11, 11, 13, 0.94)',
+                        backgroundColor: isDesktop
+                          ? slideLight
+                            ? 'rgba(239, 236, 228, 0.95)'
+                            : 'rgba(11, 11, 13, 0.94)'
+                          : mobPalette.bg,
                         color: slideInk,
                       }}
                     >

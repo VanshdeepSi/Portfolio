@@ -11,12 +11,12 @@ interface Props {
 export function SlotRollText({ label, italicClassName = 'font-serif italic' }: Props) {
   return (
     <span className="relative inline-flex flex-col overflow-hidden h-[1.25em] leading-[1.25em] align-middle">
-      <span className="block h-[1.25em] leading-[1.25em] shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-full">
+      <span className="block h-[1.25em] leading-[1.25em] shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:-translate-y-full">
         {label}
       </span>
       <span
         aria-hidden="true"
-        className={`block h-[1.25em] leading-[1.25em] shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-full ${italicClassName}`}
+        className={`block h-[1.25em] leading-[1.25em] shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] [@media(hover:hover)]:group-hover:-translate-y-full ${italicClassName}`}
       >
         {label}
       </span>

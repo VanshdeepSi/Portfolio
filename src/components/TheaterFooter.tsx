@@ -254,9 +254,9 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
                   onMouseEnter={() => handleEmailHover(true)}
                   onMouseLeave={() => handleEmailHover(false)}
                   aria-label={`Copy email address ${PORTFOLIO_DATA.profile.email}`}
-                  className="group inline-flex max-w-full flex-col items-start text-left cursor-pointer focus:outline-none"
+                  className="group inline-flex max-w-full flex-col items-start text-left cursor-pointer touch-manipulation focus:outline-none"
                 >
-                  <span className="block font-sans font-medium tracking-[-0.025em] leading-none text-[#F4F0E8] transition-colors duration-200 group-hover:text-[#FAF6F0] whitespace-nowrap text-[clamp(1.18rem,5.4vw,1.5rem)] md:text-[clamp(1.5rem,2.75vw,2.45rem)]">
+                  <span className="block font-sans font-medium tracking-[-0.025em] leading-none text-[#F4F0E8] transition-colors duration-200 [@media(hover:hover)]:group-hover:text-[#FAF6F0] whitespace-nowrap text-[clamp(1.18rem,5.4vw,1.5rem)] md:text-[clamp(1.5rem,2.75vw,2.45rem)]">
                     {PORTFOLIO_DATA.profile.email}
                   </span>
 
@@ -281,7 +281,7 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
                         className={`inline-flex h-[1.35em] shrink-0 items-center gap-1.5 transition-all duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           copied
                             ? '-translate-y-full opacity-0'
-                            : 'translate-y-0 text-[#F4F0E8]/55 group-hover:text-[#F4F0E8]/90'
+                            : 'translate-y-0 text-[#F4F0E8]/55 [@media(hover:hover)]:group-hover:text-[#F4F0E8]/90'
                         }`}
                       >
                         <Copy className="w-3 h-3 shrink-0" />
@@ -319,9 +319,8 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
                         type="button"
                         onClick={() => {
                           if (onNavigate) onNavigate(item.targetId);
-                          else document.getElementById(item.targetId)?.scrollIntoView({ behavior: 'smooth' });
                         }}
-                        className="editorial-link text-[#F4F0E8]/80 hover:text-[#e26d5c] transition-colors pb-0.5"
+                        className="editorial-link touch-manipulation text-[#F4F0E8]/80 [@media(hover:hover)]:hover:text-[#e26d5c] transition-colors pb-0.5"
                       >
                         <span>{item.label}</span>
                       </button>
@@ -329,9 +328,10 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
                   ))}
                   <li>
                     <button
+                      id="replay-intro-btn"
                       type="button"
                       onClick={() => onReplayIntro()}
-                      className="editorial-link text-[#D8C8AE] hover:text-[#e26d5c] transition-colors pb-0.5"
+                      className="group editorial-link touch-manipulation text-[#D8C8AE] [@media(hover:hover)]:hover:text-[#e26d5c] transition-colors pb-0.5"
                     >
                       <SlotRollText label="Replay intro ↺" />
                     </button>
@@ -352,7 +352,7 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
                           aria-label={s.label}
                           target={s.href.startsWith('http') ? '_blank' : undefined}
                           rel={s.href.startsWith('http') ? 'noreferrer' : undefined}
-                          className="group editorial-link text-[#F4F0E8]/80 hover:text-[#e26d5c] transition-colors pb-0.5"
+                          className="group editorial-link touch-manipulation text-[#F4F0E8]/80 [@media(hover:hover)]:hover:text-[#e26d5c] transition-colors pb-0.5"
                         >
                           <SlotRollText label={s.label} />
                           <ArrowUpRight className="w-3.5 h-3.5" />
@@ -370,7 +370,7 @@ export function TheaterFooter({ onNavigate, onReplayIntro, onBackToTop }: Props)
                     id="back-to-top-btn"
                     type="button"
                     onClick={() => onBackToTop()}
-                    className="group editorial-link text-xs font-medium text-[#e26d5c] hover:text-[#F4F0E8] transition-colors pb-0.5"
+                    className="group editorial-link touch-manipulation py-1 -my-1 text-xs font-medium text-[#e26d5c] [@media(hover:hover)]:hover:text-[#F4F0E8] transition-colors"
                   >
                     <SlotRollText label="Back to top ↑" />
                   </button>

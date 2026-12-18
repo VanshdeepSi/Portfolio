@@ -43,7 +43,11 @@ export function App() {
     PORTFOLIO_DATA.projects[0].theme
   );
   const [introLocked, setIntroLocked] = useState(true);
+  const [introParting, setIntroParting] = useState(false);
   const [replayTrigger, setReplayTrigger] = useState(0);
+
+  const smoothFallbackRafRef = useRef<number | null>(null);
+  const replayRafRef = useRef<number | null>(null);
 
   const prevCompactRef = useRef(false);
   const prevSectionRef = useRef('hero-stage');
@@ -128,10 +132,11 @@ export function App() {
         }
       }
 
-      const contactEl =
-        document.getElementById('contact-obsidian-stage') ??
-        document.getElementById('contact');
-      if (contactEl && contactEl.getBoundingClientRect().top <= topProbeY + 32) {
+      const footerEl = document.getElementById('contact');
+      const contactStageEl = document.getElementById('contact-obsidian-stage');
+      const footerTop = footerEl ? footerEl.getBoundingClientRect().top : 9999;
+      const stageTop = contactStageEl ? contactStageEl.getBoundingClientRect().top : 9999;
+      if (stageTop <= 96 || footerTop <= 96) {
         topCurrent = 'contact';
       }
 
@@ -276,58 +281,163 @@ export function App() {
     el.style.backgroundImage = `url(${c.toDataURL('image/png')})`;
   }, []);
 
-  const navigateToSection = useCallback((targetId: string) => {
-    if (targetId === 'contact') {
+  const cancelFallbackScroll = useCallback(() => {
+    if (smoothFallbackRafRef.current !== null) {
+      cancelAnimationFrame(smoothFallbackRafRef.current);
+      smoothFallbackRafRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cancelFallbackScroll();
+      if (replayRafRef.current !== null) {
+        cancelAnimationFrame(replayRafRef.current);
+      }
+    };
+  }, [cancelFallbackScroll]);
+
+  const scrollToTarget = useCallback(
+    (target: number | string, immediate = false) => {
+      cancelFallbackScroll();
+      const normalized =
+        typeof target === 'string' && target.startsWith('#') ? target.slice(1) : target;
+
+      let resolvedY = 0;
+      let lenisTarget: number | HTMLElement = 0;
+
+      if (typeof normalized === 'number') {
+        resolvedY = Math.max(0, normalized);
+        lenisTarget = resolvedY;
+      } else if (normalized === 'hero-stage') {
+        resolvedY = 0;
+        lenisTarget = 0;
+      } else if (normalized === 'contact') {
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        resolvedY = maxScroll;
+        lenisTarget = maxScroll;
+      } else {
+        const el = document.getElementById(normalized);
+        if (!el) return;
+        resolvedY = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY));
+        lenisTarget = el;
+      }
+
+      const lenis = lenisRef.current;
+      if (lenis && !lenis.isStopped) {
+        if (immediate) {
+          lenis.scrollTo(lenisTarget, { immediate: true, force: true });
+        } else {
+          lenis.scrollTo(lenisTarget, { duration: 1.2, force: true });
+        }
+        return;
+      }
+
+      if (immediate) {
+        window.scrollTo({ top: resolvedY, behavior: 'auto' });
+        if (resolvedY === 0) {
+          window.scrollTo(0, 0);
+          document.documentElement.scrollTop = 0;
+          document.body.scrollTop = 0;
+        }
+        return;
+      }
+
+      const startY =
+        window.scrollY ||
+        window.pageYOffset ||
+        document.documentElement.scrollTop ||
+        document.body.scrollTop ||
+        0;
+
+      window.scrollTo({ top: resolvedY, behavior: 'smooth' });
+      if (resolvedY === 0) {
+        document.documentElement.scrollTo?.({ top: 0, behavior: 'smooth' });
+      }
+
+      if (Math.abs(resolvedY - startY) > 12) {
+        const onUserCancel = () => {
+          cancelFallbackScroll();
+        };
+        window.addEventListener('touchstart', onUserCancel, { passive: true, once: true });
+        window.addEventListener('wheel', onUserCancel, { passive: true, once: true });
+
+        window.setTimeout(() => {
+          const currentY =
+            window.scrollY ||
+            window.pageYOffset ||
+            document.documentElement.scrollTop ||
+            document.body.scrollTop ||
+            0;
+          if (Math.abs(currentY - startY) >= 4) {
+            window.removeEventListener('touchstart', onUserCancel);
+            window.removeEventListener('wheel', onUserCancel);
+            return;
+          }
+
+          const duration = 620;
+          const t0 = performance.now();
+          const step = (now: number) => {
+            const p = Math.min(1, (now - t0) / duration);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const nextY = startY + (resolvedY - startY) * eased;
+            window.scrollTo(0, nextY);
+            document.documentElement.scrollTop = nextY;
+            if (p < 1) {
+              smoothFallbackRafRef.current = requestAnimationFrame(step);
+            } else {
+              window.scrollTo(0, resolvedY);
+              document.documentElement.scrollTop = resolvedY;
+              if (resolvedY === 0) document.body.scrollTop = 0;
+              smoothFallbackRafRef.current = null;
+              window.removeEventListener('touchstart', onUserCancel);
+              window.removeEventListener('wheel', onUserCancel);
+            }
+          };
+          smoothFallbackRafRef.current = requestAnimationFrame(step);
+        }, 120);
+      }
+    },
+    [cancelFallbackScroll]
+  );
+
+  const navigateToSection = useCallback(
+    (targetId: string) => {
+      scrollToTarget(targetId);
+    },
+    [scrollToTarget]
+  );
+
+  const scrubScrollToRatio = useCallback(
+    (ratio: number) => {
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-      if (lenisRef.current) lenisRef.current.scrollTo(maxScroll, { duration: 1.05 });
-      else window.scrollTo({ top: maxScroll, behavior: 'smooth' });
-      return;
-    }
-    const el = document.getElementById(targetId);
-    if (!el) return;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { duration: 1.05 });
-    } else {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, []);
+      scrollToTarget(ratio * maxScroll, true);
+    },
+    [scrollToTarget]
+  );
 
-  const scrubScrollToRatio = useCallback((ratio: number) => {
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const targetY = ratio * maxScroll;
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(targetY, { immediate: true });
-    } else {
-      window.scrollTo(0, targetY);
-    }
-  }, []);
-
-  const scrollToAbsoluteY = useCallback((targetY: number, immediate = false) => {
-    if (lenisRef.current) {
-      if (immediate) lenisRef.current.scrollTo(targetY, { immediate: true });
-      else lenisRef.current.scrollTo(targetY, { duration: 0.85 });
-    } else {
-      window.scrollTo({ top: targetY, behavior: immediate ? 'auto' : 'smooth' });
-    }
-  }, []);
+  const scrollToAbsoluteY = useCallback(
+    (targetY: number, immediate = false) => {
+      scrollToTarget(targetY, immediate);
+    },
+    [scrollToTarget]
+  );
 
   const handleReplayIntro = useCallback(() => {
-    window.scrollTo(0, 0);
-    if (lenisRef.current) lenisRef.current.scrollTo(0, { immediate: true, force: true });
-    setReplayTrigger((n) => n + 1);
-  }, []);
+    scrollToTarget(0, true);
+    if (replayRafRef.current !== null) {
+      cancelAnimationFrame(replayRafRef.current);
+    }
+    replayRafRef.current = requestAnimationFrame(() => {
+      replayRafRef.current = null;
+      scrollToTarget(0, true);
+      setReplayTrigger((n) => n + 1);
+    });
+  }, [scrollToTarget]);
 
   const handleBackToTop = useCallback(() => {
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(0, {
-        duration: 1.05,
-        easing: (t) => 1 - Math.pow(1 - t, 3),
-        force: true,
-      });
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-  }, []);
+    scrollToTarget(0);
+  }, [scrollToTarget]);
 
   const openProjectWithCurtain = useCallback((project: PortfolioProject) => {
     setCurtainTitle(project.title);
@@ -418,7 +528,7 @@ export function App() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#070708] text-[#F4F0E8] font-sans overflow-x-clip selection:bg-[#C83E2B] selection:text-[#F4F0E8]">
+    <div className="relative min-h-screen bg-[#08080A] text-[#F4F0E8] font-sans overflow-x-clip selection:bg-[#C83E2B] selection:text-[#F4F0E8]">
       {/* Static GPU-Layer Offscreen Noise Overlay (Zero Per-Frame CPU Rasterization) */}
       <div
         ref={grainOverlayRef}
@@ -456,32 +566,50 @@ export function App() {
         <HeroCinemaStage
           replayTrigger={replayTrigger}
           onIntroLockChange={setIntroLocked}
+          onIntroPartingChange={setIntroParting}
+          onNavigate={navigateToSection}
         />
-        <KineticMarqueeRibbon velocityRef={velocityRef} />
-        <ManifestoInversion />
-        <ProjectsCinemaReel
-          velocityRef={velocityRef}
-          subscribeScroll={subscribeScroll}
-          modalOpen={Boolean(selectedProject)}
-          highlightedLibrary={highlightedLibrary}
-          onClearLibraryFilter={() => setHighlightedLibrary(null)}
-          onOpenProject={openProjectWithCurtain}
-          onActiveThemeChange={setActiveBuildTheme}
-          onScrollToY={scrollToAbsoluteY}
-        />
-        <GravityStackLab
-          onSelectLibrary={setHighlightedLibrary}
-          onOpenProject={openProjectWithCurtain}
-          onLayoutChange={handleLayoutChange}
-        />
-        <JourneyStudioPass />
+        <div
+          className={
+            introLocked && !introParting
+              ? 'invisible opacity-0 pointer-events-none'
+              : 'visible opacity-100 transition-opacity duration-200'
+          }
+        >
+          <KineticMarqueeRibbon velocityRef={velocityRef} />
+          <ManifestoInversion />
+          <ProjectsCinemaReel
+            velocityRef={velocityRef}
+            subscribeScroll={subscribeScroll}
+            modalOpen={Boolean(selectedProject)}
+            highlightedLibrary={highlightedLibrary}
+            onClearLibraryFilter={() => setHighlightedLibrary(null)}
+            onOpenProject={openProjectWithCurtain}
+            onActiveThemeChange={setActiveBuildTheme}
+            onScrollToY={scrollToAbsoluteY}
+          />
+          <GravityStackLab
+            onSelectLibrary={setHighlightedLibrary}
+            onOpenProject={openProjectWithCurtain}
+            onLayoutChange={handleLayoutChange}
+          />
+          <JourneyStudioPass />
+        </div>
       </main>
 
-      <TheaterFooter
-        onNavigate={navigateToSection}
-        onReplayIntro={handleReplayIntro}
-        onBackToTop={handleBackToTop}
-      />
+      <div
+        className={
+          introLocked && !introParting
+            ? 'invisible opacity-0 pointer-events-none'
+            : 'visible opacity-100 transition-opacity duration-200'
+        }
+      >
+        <TheaterFooter
+          onNavigate={navigateToSection}
+          onReplayIntro={handleReplayIntro}
+          onBackToTop={handleBackToTop}
+        />
+      </div>
 
       <CaseStudyModal
         project={selectedProject}
