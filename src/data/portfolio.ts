@@ -148,6 +148,36 @@ export const PORTFOLIO_DATA = {
       theme: { bg: '#140D37', cardBg: '#251646', accent: '#FF98CD', polarity: 'dark' },
     },
     {
+      id: 'thapar-elc',
+      title: 'ELC TIET',
+      tagline: 'Official homepage and institutional web portal for Thapar’s Experiential Learning Centre.',
+      year: '2026',
+      category: 'Institutional Web & Portal',
+      role: 'Full-Stack Web Architect',
+      summary:
+        'Redesigned the official homepage and student/faculty portal for TIET’s Experiential Learning Centre, pairing responsive hardware-studio storytelling with edge delivery on Cloudflare Workers and Turso.',
+      challenge:
+        'The previous site broke across mobile viewports, suffered from scroll jank and heavy unoptimized assets, and lacked structured student/faculty project workflows and social/search metadata.',
+      solution:
+        'Rebuilt the homepage and multi-route portal in React and TypeScript over Cloudflare Workers and Turso, smoothed canvas and scroll choreography with GSAP, preloaded fonts, added responsive imagery and Open Graph/canonical tags, and locked regressions with Playwright checks.',
+      highlights: [
+        'Redesigned the official homepage and student/faculty portal across three campus maker studios.',
+        'Fixed mobile layout breaks across routes and smoothed scroll and interactive canvas performance.',
+        'Shipped responsive imagery, preloaded fonts, Open Graph/canonical SEO metadata, and Playwright accessibility checks.',
+      ],
+      architecture: {
+        interface: 'React + TypeScript Multi-Route Portal + Interactive Canvas',
+        logic: 'GSAP Scroll Choreography + Playwright Accessibility Suite',
+        infrastructure: 'Cloudflare Workers Edge + Turso SQLite + Tailwind CSS',
+      },
+      libraries: ['React', 'TypeScript', 'Cloudflare Workers', 'Turso', 'Tailwind CSS', 'GSAP'],
+      liveUrl: 'https://elc.mlsctiet.com',
+      repoUrl: 'https://github.com/VanshdeepSi/thapar-elc',
+      image: '/assets/projects/thapar-elc.png',
+      featured: true,
+      theme: { bg: '#EFECE4', cardBg: '#F9F7F1', accent: '#1D4ED8', polarity: 'light' },
+    },
+    {
       id: 'meridian',
       title: 'MERIDIAN',
       tagline: 'Interactive 3D live sports hub, tournament bracket builder, and real-time stadium scoreboard.',
@@ -237,64 +267,6 @@ export const PORTFOLIO_DATA = {
       theme: { bg: '#090D12', cardBg: '#0E141C', accent: '#38BDF8', polarity: 'dark' },
     },
     {
-      id: 'thapar-elc',
-      title: 'ELC TIET',
-      tagline: 'Official homepage and institutional web portal for Thapar’s Experiential Learning Centre.',
-      year: '2026',
-      category: 'Institutional Web & Portal',
-      role: 'Full-Stack Web Architect',
-      summary:
-        'Redesigned the official homepage and student/faculty portal for TIET’s Experiential Learning Centre, pairing responsive hardware-studio storytelling with edge delivery on Cloudflare Workers and Turso.',
-      challenge:
-        'The previous site broke across mobile viewports, suffered from scroll jank and heavy unoptimized assets, and lacked structured student/faculty project workflows and social/search metadata.',
-      solution:
-        'Rebuilt the homepage and multi-route portal in React and TypeScript over Cloudflare Workers and Turso, smoothed canvas and scroll choreography with GSAP, preloaded fonts, added responsive imagery and Open Graph/canonical tags, and locked regressions with Playwright checks.',
-      highlights: [
-        'Redesigned the official homepage and student/faculty portal across three campus maker studios.',
-        'Fixed mobile layout breaks across routes and smoothed scroll and interactive canvas performance.',
-        'Shipped responsive imagery, preloaded fonts, Open Graph/canonical SEO metadata, and Playwright accessibility checks.',
-      ],
-      architecture: {
-        interface: 'React + TypeScript Multi-Route Portal + Interactive Canvas',
-        logic: 'GSAP Scroll Choreography + Playwright Accessibility Suite',
-        infrastructure: 'Cloudflare Workers Edge + Turso SQLite + Tailwind CSS',
-      },
-      libraries: ['React', 'TypeScript', 'Cloudflare Workers', 'Turso', 'Tailwind CSS', 'GSAP'],
-      liveUrl: 'https://elc.mlsctiet.com',
-      repoUrl: 'https://github.com/VanshdeepSi/thapar-elc',
-      image: '/assets/projects/thapar-elc.png',
-      featured: true,
-      theme: { bg: '#EFECE4', cardBg: '#F9F7F1', accent: '#1D4ED8', polarity: 'light' },
-    },
-    {
-      id: 'tata-steel-crack-detection',
-      title: 'Tata Steel Quality AI',
-      tagline: 'Industrial surface crack-detection computer vision pipeline for steel quality inspection.',
-      year: '2026',
-      category: 'Computer Vision',
-      role: 'Computer Vision Engineer',
-      summary:
-        'Industrial surface crack-detection pipeline trained on the 1,800-image NEU-CLS hot-rolled steel benchmark for high-recall defect screening and Grad-CAM fissure localization.',
-      challenge:
-        'Conveyor steel inspection demands sub-20ms inference alongside near-zero missed surface cracks across six visually close metallurgical defect classes.',
-      solution:
-        'Cleaned the dataset via SHA-256 deduplication, applied CLAHE contrast normalization, benchmarked a 617K-parameter custom CNN against cost-sensitive ResNet-18, and surfaced spatial Grad-CAM overlays.',
-      highlights: [
-        'ResNet-18 reached 99.0% 6-class accuracy and 100% binary crack recall on held-out test splits.',
-        'Custom 617K-parameter Scratch CNN reached 95.2% accuracy at 17.9ms CPU latency per frame.',
-        'Grad-CAM saliency verification confirming attention aligns with physical surface fissures.',
-      ],
-      architecture: {
-        interface: 'Grad-CAM Saliency Inspector + Class-Wise Evaluation Report',
-        logic: 'CLAHE Preprocessing + Cost-Sensitive ResNet-18 & 617K CNN',
-        infrastructure: 'Python + PyTorch + OpenCV + SHA-256 Deduplicated Dataset',
-      },
-      libraries: ['Python', 'Computer Vision', 'Machine Learning', 'PyTorch', 'OpenCV'],
-      image: '/assets/projects/tata-steel-crack.png',
-      featured: true,
-      theme: { bg: '#111317', cardBg: '#111317', accent: '#F59E0B', polarity: 'dark' },
-    },
-    {
       id: 'car-planet',
       title: 'Car Planet',
       tagline: 'Commercial automotive dealership platform, lead funnels, and custom inventory CMS.',
@@ -323,6 +295,34 @@ export const PORTFOLIO_DATA = {
       image: '/assets/projects/car-planet.png',
       featured: true,
       theme: { bg: '#101215', cardBg: '#101215', accent: '#E11D48', polarity: 'dark' },
+    },
+    {
+      id: 'tata-steel-crack-detection',
+      title: 'Tata Steel Quality AI',
+      tagline: 'Industrial surface crack-detection computer vision pipeline for steel quality inspection.',
+      year: '2026',
+      category: 'Computer Vision',
+      role: 'Computer Vision Engineer',
+      summary:
+        'Industrial surface crack-detection pipeline trained on the 1,800-image NEU-CLS hot-rolled steel benchmark for high-recall defect screening and Grad-CAM fissure localization.',
+      challenge:
+        'Conveyor steel inspection demands sub-20ms inference alongside near-zero missed surface cracks across six visually close metallurgical defect classes.',
+      solution:
+        'Cleaned the dataset via SHA-256 deduplication, applied CLAHE contrast normalization, benchmarked a 617K-parameter custom CNN against cost-sensitive ResNet-18, and surfaced spatial Grad-CAM overlays.',
+      highlights: [
+        'ResNet-18 reached 99.0% 6-class accuracy and 100% binary crack recall on held-out test splits.',
+        'Custom 617K-parameter Scratch CNN reached 95.2% accuracy at 17.9ms CPU latency per frame.',
+        'Grad-CAM saliency verification confirming attention aligns with physical surface fissures.',
+      ],
+      architecture: {
+        interface: 'Grad-CAM Saliency Inspector + Class-Wise Evaluation Report',
+        logic: 'CLAHE Preprocessing + Cost-Sensitive ResNet-18 & 617K CNN',
+        infrastructure: 'Python + PyTorch + OpenCV + SHA-256 Deduplicated Dataset',
+      },
+      libraries: ['Python', 'Computer Vision', 'Machine Learning', 'PyTorch', 'OpenCV'],
+      image: '/assets/projects/tata-steel-crack.png',
+      featured: true,
+      theme: { bg: '#111317', cardBg: '#111317', accent: '#F59E0B', polarity: 'dark' },
     },
     {
       id: 'prism-web',
