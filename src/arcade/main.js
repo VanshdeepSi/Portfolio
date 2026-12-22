@@ -1,5 +1,6 @@
 import Lenis from 'lenis';
-import { levels, ground, surface, brushes, player, renderScene, floorTrack, warmScenes } from './scenes.js';
+import { levels, ground, surface, brushes, player, renderScene, floorTrack, warmScenes, crossWorlds } from './scenes.js';
+import { clamp, smooth, nameTransfer, fastTravel, developPrint, drawSeam } from './motion.js';
 import { PORTFOLIO_DATA as portfolio } from '../data/portfolio';
 
 const { round, sin, cos, PI } = Math;
@@ -107,8 +108,6 @@ function pixelType(text,x,y,colour) {
 }
 
 
-const clamp=n=>Math.max(0,Math.min(1,n));
-const smooth=n=>n*n*(3-2*n);
 const count = n=>String(n).padStart(2,'0');
 const short = p=>p.shortTitle || p.title;
 let jumpAt=-2000, stars=0, facing=1, movingUntil=0;
@@ -119,12 +118,19 @@ function jumpPlayer(){
   play([440,660,880]);
   schedulePaint();
 }
-function avatarTrack(c,w,x,t,miles,walk,mini=false){
+function avatarTrack(c,w,x,t,miles,walk,mini=false,crossing=0){
   const dt=motion.matches?1:clamp((t-jumpAt)/690);
   const arc=dt*(1-dt)*4, jump=arc*(mini?27:42);
   const {r,glow,ellipse}=brushes(c);
   if(motion.matches)walk=false;
-  player(c,x,ground-1,walk?miles*38:null,facing,jump,mini?1.65:1.06);
+  const leap=sin(PI*crossing)**2;
+  if(leap>.02){
+    for(let i=0;i<9;i++){
+      const tail=(i+1)*4;
+      r(x-facing*(10+tail),ground-12-28*leap+i%3*5,round(leap*(11-i)),1,i%2?'#ffc766':'#fff4ce');
+    }
+  }
+  player(c,x,ground-1,walk?miles*38:null,facing,Math.max(jump,leap*28),mini?1.65:1.06);
   if(dt>0&&dt<1){
     const y=ground-(mini?92:87)+6*sin(dt*PI*2);
     glow(x,y,18,'#ff922aa9');
@@ -142,9 +148,9 @@ const canvas=$('#stage'), screen=$('.screen'), scene=canvas.getContext('2d',{alp
 const art=$('.panorama'), game=$('.world'), launch=$('.launch'), travel=$('#work');
 const photo=new Image();
 photo.src='assets/pocket.png';
-$('.photo-pixels').src=photo.src;
 const demo=surface(365,270), demoPen=demo.getContext('2d');
 const max=projects.length, current=n=>(n%max+max)%max;
+launch.style.setProperty('--level-count',max);
 const map=$('#map'), help=$('#help');
 let level=0, preview=false, toolsOpen=false, origin=0, place=0, miles=0;
 let phase=0, isPlaying=false, lcdLive=true, stageLive=false, look=0;
@@ -170,14 +176,16 @@ function portrait(t) {
   if(t%1150<845)poly('#ff8937',40,99,46,103,40,107);
 }
 function renderPocket(t){
-  // During the zoom, both displays use the same frame and camera.
+  // The portrait opens like a raster display. Both displays then share the camera.
   if(phase>=.22){
-    ctx.drawImage(canvas,0,0,160,116);
     if(!preview && phase<.44){
-      ctx.globalAlpha=1-(phase-.22)/.22;
       portrait(t);
-      ctx.globalAlpha=1;
-    }
+      const open=smooth(clamp((phase-.22)/.22));
+      const h=round(open*58);
+      if(!h)return;
+      ctx.drawImage(canvas,0,135-h*270/116,canvas.width,h*540/116,0,58-h,160,h*2);
+      box(0,58-h,160,1,ivoryText);box(0,57+h,160,1,ivoryText);
+    }else ctx.drawImage(canvas,0,0,160,116);
     return;
   }
   if(!preview){portrait(t);return}
@@ -202,33 +210,46 @@ const blend=surface(canvas.width,canvas.height), blendPen=blend.getContext('2d',
 function paintLevel(t) {
   const w=canvas.width, center=place-Math.floor(place), a=Math.floor(place);
   const start=current(origin+a), next=current(start+1);
-  const travelX=w*.62, mix=smooth(clamp((center-.21)/.58));
-  // Composite whole scenes so the sky, weather and floor share one fade.
+  const travelX=w*.62, mix=smooth(center);
+  // Leave space for the entire landmark on portrait screens.
+  const offset=Math.min(0,(w*.29-130)/.86);
   if(mix<1){
-    renderScene(scene,w,start,-center*travelX,t);
+    renderScene(scene,w,start,offset-center*travelX,t);
     floorTrack(scene,w,start,miles);
   }
   if(mix>0){
     const pen=mix===1?scene:blendPen;
-    renderScene(pen,w,next,(1-center)*travelX,t);
+    renderScene(pen,w,next,offset+(1-center)*travelX,t);
     floorTrack(pen,w,next,miles);
-    if(mix<1){
-      scene.globalAlpha=mix;
-      scene.drawImage(blend,0,0);
-      scene.globalAlpha=1;
-    }
+    if(mix<1)crossWorlds(scene,blend,mix,start,next);
   }
-  avatarTrack(scene,w,w<400?w*.21:w*.418,t,miles,t<movingUntil);
+  const runner=w<400?.21:.418;
+  const crossing=clamp(center*1.3-.15-(.5-runner)*.45);
+  avatarTrack(scene,w,w*runner,t,miles,t<movingUntil,false,crossing);
 }
 // Advance scrolling, layout and canvas in this order, once per display frame.
 let dirty=true, lastFrame=0, scrollClock=0;
 function paint(t){
   paintJob=0;
-  if(document.hidden||$('dialog[open]'))return;
+  if(document.hidden)return;
+  if($('dialog[open]')){
+    if(map.open && mapPreview && !motion.matches){
+      if(t-painted>=32){
+        const {pen,id,start}=mapPreview;
+        const time=t-start;
+        renderScene(pen,480,id,-95+sin(time*.00145)*35,time);
+        floorTrack(pen,480,id,time*.0003);
+        painted=t;
+      }
+      schedulePaint();
+    }
+    return;
+  }
   const gap=t-lastFrame, dt=gap>100?16.67:Math.max(0,gap);
   lastFrame=t;
   scrollClock+=dt;
   scroller?.raf(scrollClock);
+  if(warp.draw(t))schedulePaint();
   const update=dirty || scrollY!==previous;
   if(update){
     dirty=false;
@@ -244,7 +265,7 @@ function paint(t){
 function schedulePaint(){
   if(!paintJob)paintJob=requestAnimationFrame(paint);
 }
-photo.onload=()=>{painted=-100;schedulePaint()};
+photo.onload=()=>{painted=-100;requestTick()};
 document.addEventListener('visibilitychange',requestTick);
 function switchShell(){
   skin=current(skin+1)%3;
@@ -287,6 +308,16 @@ $$('dialog').forEach(el=>{
     requestTick();
   });
 });
+let mapPreview;
+function stopMapPreview(){
+  if(!mapPreview)return;
+  const {pen,id}=mapPreview;
+  renderScene(pen,480,id,-95,0,true);
+  floorTrack(pen,480,id,0);
+  mapPreview=null;
+}
+map.addEventListener('close',stopMapPreview);
+motion.addEventListener('change',stopMapPreview);
 function showIndex(){
   if(!$('.map-grid').children.length){
     $('.map-grid').innerHTML=projects.map((p,i)=>`
@@ -298,9 +329,23 @@ function showIndex(){
       const c=$('canvas',button).getContext('2d');
       renderScene(c,480,i,-95,0,true);
       floorTrack(c,480,i,0);
+      const animatePreview=()=>{
+        if(motion.matches || mapPreview?.id===i)return;
+        stopMapPreview();
+        mapPreview={pen:c,id:i,start:performance.now()};
+        schedulePaint();
+      };
+      const reset=()=>{if(mapPreview?.id===i)stopMapPreview()};
+      button.onpointerenter=animatePreview;
+      button.onfocus=animatePreview;
+      button.onpointerleave=button.onblur=reset;
       button.onclick=()=>{map.close();goLevel(i)};
     });
   }
+  $$('.map-grid button').forEach((button,i)=>{
+    if(i===(isPlaying?level:origin))button.setAttribute('aria-current','step');
+    else button.removeAttribute('aria-current');
+  });
   showDialog(map);
   play([330,494,660]);
 }
@@ -338,7 +383,7 @@ screen.onclick=()=>control('start');
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey||$('dialog[open]')||e.target.matches('input'))return;
   const key=e.key.toLowerCase();
-  if(isPlaying){
+  if(motion.matches?inStaticWorld(scrollY):isPlaying){
     if(key==='arrowleft'||key==='arrowright')stepLevel(key==='arrowleft'?-1:1);
     else if(key==='a')openProject(level);
     else if(key==='m')showIndex();
@@ -399,11 +444,14 @@ function changeProject(id){
   name.classList.toggle('long',label.length>=10);
   name.classList.toggle('longest',label.length>=15);
   name.innerHTML=label.split(' ').map(s=>'<span class="word">'+s+'</span>').join(' ');
+  $$('.word',name).forEach((word,i)=>letters(word,word.textContent,i*2));
   $('#tagline').textContent=p.tagline;
   $('#read-case').dataset.project=id;
   const live=$('#visit');
-  live.hidden=!p.liveUrl;
-  if(p.liveUrl)live.href=p.liveUrl;else live.removeAttribute('href');
+  const url=p.liveUrl || p.repoUrl;
+  live.hidden=!url;
+  $('span',live).textContent=p.liveUrl?'Live site':'GitHub';
+  if(url)live.href=url;else live.removeAttribute('href');
   $$('.stops button').forEach(b=>{
     if(+b.dataset.id===id)b.setAttribute('aria-current','step');
     else b.removeAttribute('aria-current');
@@ -411,18 +459,20 @@ function changeProject(id){
   $('.forward').setAttribute('aria-label',id===current(origin-1)?'Continue to tech stack':'Next level');
   $('.prev').setAttribute('aria-label',id===origin?'Return to console':'Previous level');
   if(motion.matches || !stageLive || (destination!==null && destination!==id))return;
-  $$('.word',name).forEach((el,i)=>el.animate([
-    {clipPath:'inset(0 0 100% 0)',transform:'translate('+facing*26+'%,.27em) skewX(-9deg)'},
-    {clipPath:'inset(-.2em)',transform:'none'}
-  ],{duration:385,delay:28*i,easing:'cubic-bezier(.16,.78,.13,1)',fill:'backwards'}));
+  $$('.type-glyph',name).forEach((el,i)=>el.animate([
+    {transform:'translate3d('+facing*40+'%,105%,0) rotate('+facing*14+'deg)'},
+    {transform:'none'}
+  ],{duration:395,delay:13*i,easing:'cubic-bezier(.16,.78,.13,1)',fill:'backwards'}));
   $$('.typebar,#tagline,.game-actions').forEach((el,i)=>{
     el.getAnimations().forEach(anim=>anim.cancel());
     el.animate([{opacity:.35,transform:'translateX('+facing*(14+8*i)+'px)'},{opacity:1,transform:'none'}],
       {duration:310,easing:'ease-out',delay:28*i,fill:'backwards'});
   });
 }
+const warp=fastTravel($('.warp'));
 let scroller, destination=null, pendingFocus=null, scrubbing=false;
 function cancelNavigation(){
+  warp.cancel();
   destination=null;
   pendingFocus=null;
   scrubbing=false;
@@ -440,17 +490,26 @@ function configureScroll(){
   });
   resize();
 }
-function travelTo(top,complete){
+function travelTo(top,complete,label){
+  warp.cancel();
   scrubbing=false;
   const done=()=>{destination=null;complete?.();requestTick()};
   if(scroller){
     scroller.start();
     const screens=Math.abs(top-scrollY)/innerHeight;
-    scroller.scrollTo(top,{
-      duration:Math.min(1.26, .32+.34*Math.sqrt(screens)),
-      easing:smooth,
-      onComplete:done
-    });
+    if(label && screens>1.75){
+      scroller.stop();
+      scroller.start();
+      warp.start(label,Math.sign(top-scrollY),()=>{
+        scroller.scrollTo(top,{immediate:true,onComplete:done});
+      });
+    }else{
+      scroller.scrollTo(top,{
+        duration:Math.min(1.26, .36+.46*Math.sqrt(screens)),
+        easing:smooth,
+        onComplete:done
+      });
+    }
   }else{
     window.scrollTo({top,behavior:'instant'});
     done();
@@ -472,7 +531,7 @@ $$('a[href^="#"]').forEach(link=>link.addEventListener('click',event=>{
       target.tabIndex=-1;
       target.focus({preventScroll:true});
     }
-  });
+  },{home:'Home',work:short(projects[origin]),stack:'Tech stack',about:'About me',contact:'Let’s talk'}[target.id]);
 }));
 addEventListener('popstate',()=>{
   cancelNavigation();
@@ -481,13 +540,18 @@ addEventListener('popstate',()=>{
   requestTick();
 });
 function goLevel(id) {
-  if(!isPlaying) {
+  if(!(motion.matches?inStaticWorld(scrollY):isPlaying)) {
     pendingFocus=game;
-    setOrder(id);preview=true;toolsOpen=false;refreshPocket();
+    preview=preview || origin!==id;
+    setOrder(id);toolsOpen=false;refreshPocket();
   }
   destination=id;
-  if(motion.matches){place=current(id-origin);miles=place}
-  travelTo(height+(motion.matches?0:distanceTo(current(id-origin))));
+  if(motion.matches){
+    place=current(id-origin);
+    miles=place;
+    changeProject(id);
+  }
+  travelTo(height+(motion.matches?0:distanceTo(current(id-origin))),null,short(projects[id]));
   play([392,587,784]);
 }
 function stepLevel(dir) {
@@ -499,7 +563,7 @@ function stepLevel(dir) {
 function backToConsole(){
   cancelNavigation();
   pendingFocus=hero;
-  travelTo(0);
+  travelTo(0,null,'Home');
 }
 $('.prev').onclick=()=>stepLevel(-1);
 $('.forward').onclick=()=>stepLevel(1);
@@ -533,6 +597,7 @@ function openProject(index) {
     ${p.liveUrl||p.repoUrl?`<div class="project-links">
       ${p.liveUrl?ext(p.liveUrl,'Visit site'):''}
       ${p.repoUrl?ext(p.repoUrl,'Source code'):''}
+      ${p.hubUrl?ext(p.hubUrl,'Template hub'):''}
     </div>`:''}
     <img src="${asset(p.image)}" alt="${p.title} project preview">
     <p>${p.summary}</p>
@@ -567,7 +632,7 @@ sheet.addEventListener('click',e=>{
 $('.key-info .led').nextSibling.nodeValue=skills.length+' keys';
 const rows=[...new Set(skills.map(s=>s.category))];
 $('.key-rows').innerHTML=rows.map(name=>`
-  <div class="key-row">
+  <div class="key-row" data-reveal>
     <h3>${name}</h3>
     <div class="keys">${skills.filter(s=>s.category===name).map(s=>
       `<button class="key" data-skill="${s.id}" aria-pressed="false" aria-controls="matches">${s.name}</button>`
@@ -577,30 +642,82 @@ function selectSkill(s) {
   $$('.key').forEach(k=>k.setAttribute('aria-pressed',String(k.dataset.skill===s.id)));
   $('#matches').innerHTML=`
     <div class="readout"><strong>${s.name}</strong><span class="mono">${s.tier} · ${s.usedInProjectIds.length} project${s.usedInProjectIds.length===1?'':'s'}</span></div>
-    <div id="related">${s.usedInProjectIds.map(id=>{
+    <div id="related">${s.usedInProjectIds.map((id,j)=>{
       const i=projects.findIndex(p=>p.id===id);
-      return `<button data-project="${i}">${short(projects[i])}${icon('ne')}</button>`;
+      return `<button data-project="${i}" style="animation-delay:${35*j}ms">${short(projects[i])}${icon('ne')}</button>`;
     }).join('')}</div>`;
 }
-$$('.key').forEach((key,i)=>{
-  key.style.setProperty('--sx',(i%5-2)*52+'px');
-  key.style.setProperty('--delay',(Math.floor(i/4)*55+(i%4)*37)+'ms');
+$$('.keys').forEach((bank,row)=>{
+  const caps=$$('.key',bank);
+  caps.forEach((key,i)=>{
+    const offset=i-(caps.length-1)/2;
+    key.style.setProperty('--sx',offset*14+'px');
+    key.style.setProperty('--delay',((row%2?caps.length-i-1:i)*36)+'ms');
+  });
 });
 selectSkill(skills[0]);
 $$('.key').forEach((k,i)=>k.addEventListener('click',()=>{
   selectSkill(skills.find(s=>s.id===k.dataset.skill));
+  if(!motion.matches){
+    const row=$$('.key',k.parentElement);
+    const origin=row.indexOf(k);
+    row.forEach((cap,index)=>{
+      const distance=Math.abs(index-origin);
+      if(!distance)return;
+      cap.getAnimations().filter(a=>a.id==='ripple').forEach(a=>a.cancel());
+      cap.animate([{transform:'none'},{transform:'translateY(-'+(5/distance+1)+'px)'},{transform:'none'}],
+        {id:'ripple',duration:280,delay:distance*36,easing:'ease-in-out'});
+    });
+  }
   play([220*2**([0,2,4,7,9,12,14,16][i%8]/12)]);
   const bottom=$('#matches').getBoundingClientRect().bottom;
   if(bottom>innerHeight)travelTo(scrollY+bottom-innerHeight+20);
 }));
 
+$('.intro-copy').textContent=profile.heroIntro;
 $('#bio').textContent=profile.studioPassBio;
 $('.badge').innerHTML=$('.sprite svg').innerHTML;
-$('#timeline').innerHTML=journey.map((j,i)=>`
-  <details data-reveal ${!i?'open':''}>
-    <summary><span class="mono">${j.period}</span><strong>${j.title}<small>${j.organization}</small></strong><i class="tick"></i></summary>
-    <div class="milestone"><p>${j.detail}</p><p class="mono">${j.kind} · ${j.location}</p></div>
-  </details>`).join('');
+function workLinks(work){
+  if(!work)return '';
+  return `<div class="work-links">${work.map(({project,contribution})=>{
+    const id=projects.findIndex(p=>p.id===project);
+    return `<button data-project="${id}" aria-haspopup="dialog">
+      <canvas width="104" height="78" aria-hidden="true"></canvas>
+      <span><strong>${short(projects[id])}</strong><small>${contribution}</small></span>${icon('ne')}
+    </button>`;
+  }).join('')}</div>`;
+}
+function milestone(item){
+  return `<details data-reveal ${item.work || item.kind==='Experience'?'open':''}>
+    <summary>
+      <span class="entry-meta mono">${item.kind}<span>${item.period}</span></span>
+      <strong>${item.title}<small>${item.organization}${item.location?' · '+item.location:''}</small></strong>
+      <i aria-hidden="true" class="tick"></i>
+    </summary>
+    <div class="milestone"><p>${item.detail}</p>${workLinks(item.work)}</div>
+  </details>`;
+}
+const years=[...new Set(journey.map(item=>item.year))].sort((a,b)=>a-b);
+$('#timeline').innerHTML=years.map(year=>`
+  <section class="year-group" aria-labelledby="year-${year}">
+    <h4 id="year-${year}" class="year" data-reveal>${year}</h4>
+    <div>${journey.filter(item=>item.year===year).map(milestone).join('')}</div>
+  </section>`).join('');
+
+// Small, still crops of the existing levels. Draw each once when it comes into view.
+const thumbnailObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    if(!entry.isIntersecting)continue;
+    const tile=entry.target;
+    const id=Number(tile.closest('button').dataset.project);
+    const pen=tile.getContext('2d');
+    pen.scale(.4,.4);
+    pen.translate(0,-31);
+    renderScene(pen,260,id,-63,0,true);
+    thumbnailObserver.unobserve(tile);
+  }
+},{rootMargin:'220px'});
+$$('.work-links canvas').forEach(tile=>thumbnailObserver.observe(tile));
 $('#availability').textContent=profile.availability;
 $('#socials').innerHTML=profile.socials.map(s=>`
   <a class="flex" href="${s.href}" ${s.href.startsWith('https')?'target="_blank" rel="noopener noreferrer"':''}>${s.label}${icon('ne')}</a>`).join('');
@@ -680,6 +797,10 @@ document.body.classList.add('watch');
 
 const hero=$('.hero'), slot=$('.console-slot'), lift=$('.lift'), machine=$('.machine');
 const intro=$('.intro'), note=$('.note'), foot=$('.herofoot');
+const transfer=nameTransfer(hero);
+const develop=developPrint($('.negative'),photo);
+const seam=$('.seam');
+const stacked=matchMedia('(max-width:760px),(max-aspect-ratio:4/5)');
 const quote=$('.manifesto p'), textNodes=[];
 for(const node of [quote,$('em',quote)]){
   for(const part of [...node.childNodes]) {
@@ -696,10 +817,71 @@ const menuLinks=$$('.nav a'), sections=menuLinks.map(a=>$(a.hash));
 
 const rail=$('.rail'), scrubber=$('input',rail), card=$('.photo'), timeline=$('#timeline');
 const finish=$('.finish'), finalPen=finish.getContext('2d');
+const milestones=$$('details',timeline);
+let finishReached=false;
 let artWidth=0, artHeight=0;
 let height=0, viewport=0, step=0, previous=scrollY, lastDirection=0;
 let footerHeight=0, railHeight=0;
-const railOutput=$('output',rail);
+const railOutput=$('output',rail), thumb=$('canvas',railOutput);
+const thumbScene=surface(480,270), thumbPen=thumbScene.getContext('2d');
+const thumbView=thumb.getContext('2d');
+const handle=$('.sprite svg').cloneNode(true);
+$('.rail-track').append(handle);
+let hoverPosition=null, checkpoints=[], previewId;
+
+// The native range and the miniature map use the same scroll coordinates.
+function measureRail(){
+  const total=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  checkpoints=[{top:0,name:'Home'}];
+  for(let i=0;i<(step?max:1);i++){
+    checkpoints.push({top:height+distanceTo(i),index:i});
+  }
+  checkpoints.push(
+    {top:$('#stack').offsetTop,name:'Tech stack'},
+    {top:$('#about').offsetTop,name:'About me'},
+    {top:total,name:'Contact'}
+  );
+  const ticks=$('.rail-ticks');
+  if(ticks.childElementCount!==checkpoints.length){
+    ticks.innerHTML=checkpoints.map(stop=>'<i class="'+(stop.name?'major':'')+'"></i>').join('');
+  }
+  checkpoints.forEach((stop,i)=>ticks.children[i].style.top=clamp(stop.top/total)*100+'%');
+}
+function showPreview(proportion,total){
+  const pos=hoverPosition??(scrubbing?+scrubber.value/1000:proportion);
+  const y=pos*total;
+  let stop=checkpoints[0];
+  for(const next of checkpoints.slice(1)){
+    const boundary=next.index!=null
+      ? next.index===0 ? height-viewport*.24 : height+(distanceTo(next.index)+distanceTo(next.index-1))/2
+      : next.top-(next.name==='Contact'?.19:.54)*viewport;
+    if(y>=boundary)stop=next;
+  }
+  const id=stop.index==null?-1:step?current(stop.index+origin):level;
+  const title=id<0?stop.name:short(projects[id]);
+  if(previewId!==id){
+    previewId=id;
+    thumb.hidden=id<0;
+    if(id>=0){
+      renderScene(thumbPen,480,id,-95,0,true);
+      floorTrack(thumbPen,480,id,0);
+      thumbView.imageSmoothingEnabled=false;
+      thumbView.drawImage(thumbScene,0,14,480,231,0,0,320,154);
+      railOutput.style.setProperty('--tint',levels[id][6]);
+    }else railOutput.style.removeProperty('--tint');
+  }
+  $('b',railOutput).textContent=title;
+  $('small',railOutput).textContent=id<0?round(pos*100)+'%':'LVL '+projects[id].index;
+  railOutput.style.top=pos*100+'%';
+}
+rail.addEventListener('pointermove',e=>{
+  const rect=rail.getBoundingClientRect();
+  hoverPosition=clamp((e.clientY-rect.top)/rect.height);
+  requestTick();
+});
+rail.addEventListener('pointerleave',()=>{hoverPosition=null;requestTick()});
+scrubber.addEventListener('keydown',()=>{hoverPosition=null;requestTick()});
+scrubber.addEventListener('focus',requestTick);
 let px=0, py=0, mx=0, my=0, syncLayout=true, shownProgress=-1;
 function requestTick(){
   dirty=true;
@@ -715,11 +897,14 @@ function measure(){
   railHeight=rail.offsetHeight;
   footerHeight=$('footer').offsetHeight;
   launch.style.setProperty('--pin-top',Math.min(0,viewport-height)+'px');
-  launch.style.setProperty('--intro-height',height+'px');
   const pixels=Math.max(300,Math.min(616,round(artWidth*270/artHeight)));
   if(canvas.width!==pixels)canvas.width=blend.width=pixels;
   finish.width=Math.max(210,Math.min(780,round(innerWidth/2.5)));
+  seam.width=Math.max(160,Math.min(620,round(innerWidth/3.5)));
   paintFinish(0);
+  measureRail();
+  if(!motion.matches)transfer.measure();
+  shownProgress=-1;
   // Preserve the active project through rotation and motion-preference changes.
   if(isPlaying && (oldStep!==step || oldHeight!==height)){
     const index=current(level-origin);
@@ -735,23 +920,40 @@ function measure(){
 function distanceTo(index) {
   return step*(index+(index>0?.45:0));
 }
+// Instant scrolling can finish before the next paint or keypress.
+function inStaticWorld(y) {
+  return y>height-viewport*.45 && y<height+viewport*.68;
+}
 function paintFinish(p) {
   const w=finish.width, c=finalPen;
   c.clearRect(0,0,w,55);
-  const {r,line}=brushes(c);
-  // Finish flag and a run-up on top of the orange footer.
-  r(w-20,15,2,40,'#171717');
+  const {r}=brushes(c);
+  const flagY=round(17-14*smooth(clamp((p-.82)/.18)));
+  r(w-20,flagY,2,55-flagY,'#171717');
   for(let i=0;i<6;i++)for(let j=0;j<4;j++){
-    r(w-38+i*3,16+j*3,3,3,(i+j)%2?'#1b1b19':'#ff570e');
+    r(w-38+i*3,flagY+j*3,3,3,(i+j)%2?'#1b1b19':'#ff570e');
   }
   const hops=3;
   for(let i=1;i<=hops;i++){
-    const x=round((w-82)*((i-.5)/hops)+20);
-    if(p<(i-.5)/hops){
-      r(x,20,6,8,'#fa6017');r(x+2,20,2,6,'#ffc558');
+    const stop=(i-.5)/hops, x=round((w-57)*stop+20);
+    if(p<stop){
+      r(x,15,6,8,'#fa6017');r(x+2,15,2,6,'#ffc558');
+    }else if(p-stop<.1){
+      const burst=(p-stop)*10;
+      for(let k=0;k<8;k++){
+        const angle=k*PI/4;
+        r(x+cos(angle)*burst*17,17+sin(angle)*burst*17,3*(1-burst),3*(1-burst),k%2?'#fa6017':'#1b1b19');
+      }
     }
   }
-  player(c,20+round(p*(w-82)),54,p>0&&p<1?p*w*.14:null,1,16*Math.abs(sin(p*PI*hops)));
+  player(c,20+round(p*(w-57)),54,p>0&&p<1?p*w*.14:null,1,16*Math.abs(sin(p*PI*hops)));
+  if(!motion.matches && !finishReached && p===1){
+    play([523,659,784,1047]);
+    $('.talk svg').animate([
+      {scale:'.75',rotate:'-20deg'},{scale:'1.08',rotate:'3deg'},{scale:'1',rotate:'0deg'}
+    ],{duration:510,easing:'cubic-bezier(.2,.75,.25,1)'});
+  }
+  if(p===1 || p<.78)finishReached=p===1;
 }
 function frame(t,dt){
   const reduce=motion.matches, vh=innerHeight;
@@ -765,16 +967,19 @@ function frame(t,dt){
   const slotBounds=slot.getBoundingClientRect(), bounds=hero.getBoundingClientRect();
   const sectionRects=sections.map(el=>el.getBoundingClientRect());
   const qr=quote.getBoundingClientRect(), pic=card.getBoundingClientRect(), lines=timeline.getBoundingClientRect();
+  const inHistory=lines.top<vh && lines.bottom>0;
+  const markerTops=inHistory?milestones.map(el=>el.getBoundingClientRect().top):[];
   const end=finish.getBoundingClientRect();
   const total=Math.max(1,document.documentElement.scrollHeight-vh);
   phase=reduce?0:clamp((y-height+viewport)/viewport);
-  isPlaying=reduce?(y>height-viewport*.45 && y<height+viewport*.68)
+  if(y>8)document.documentElement.classList.remove('booting');
+  isPlaying=reduce?inStaticWorld(y)
     :phase>.76 && y<height+step*max+viewport*.28;
   stageLive=reduce?game.getBoundingClientRect().top<vh&&game.getBoundingClientRect().bottom>0:
     phase>=.22 && y<height+step*max+viewport;
   lcdLive=bounds.bottom>0 && phase<.59;
   // The enlarged, shaded console is expensive even behind an opaque canvas.
-  hero.classList.toggle('covered',phase>=.96);
+  hero.classList.toggle('covered',phase>=.94);
   // Inert regions can't trap keyboard focus behind the active plane.
   game.toggleAttribute('inert',!reduce && !isPlaying);
   hero.toggleAttribute('inert',!reduce && phase>.76);
@@ -794,7 +999,7 @@ function frame(t,dt){
 
   // Project the physical LCD rectangle onto the large canvas during the camera move.
   if(lcdLive || phase<1 || shownProgress!==phase) {
-    const p=phase, enter=smooth(clamp(p/.49)), fade=smooth(clamp(p/.34));
+    const p=phase, enter=smooth(clamp((p-.075)/.42)), fade=smooth(clamp(p/(stacked.matches?.105:.19)));
     const zoom=smooth(clamp((p-.34)/.66)), sw=slotBounds.width;
     const targetScale=Math.max(artWidth/(sw*.752),viewport/(sw*.545))*1.04;
     const scale=1+.18*enter+(targetScale-1.18)*zoom**1.45;
@@ -807,10 +1012,15 @@ function frame(t,dt){
       if(Math.abs(mx-px)+Math.abs(my-py)>.01)requestTick();
     }else mx=my=0;
     const tilt=1-enter, rot=innerWidth<=760?9:12;
-    machine.style.transform='rotateZ('+rot*tilt+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)';
+    // Once the LCD and the stage coincide, flatten the shell into the zoom
+    // layer. Keeping the perspective tree alive forces large shadow repaints.
+    lift.classList.toggle('projected',p>=.59);
+    machine.style.transform=tilt?'rotateZ('+rot*tilt+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)':'none';
     lift.style.transform=p?'translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')':'';
-    intro.style.transform=p?'translate3d('+(-p*30)+'vw,'+(-p*40)+'vh,0)':'';
-    intro.style.opacity=1-fade;
+    transfer.draw(p,cx+tx,cy+ty-.284*sw*scale);
+    intro.style.setProperty('--out',fade);
+    intro.toggleAttribute('inert',fade===1);
+    foot.toggleAttribute('inert',p>=.125);
     foot.style.opacity=note.style.opacity=1-clamp(p*8);
     if(p>.46 && p<.99){
       const x=Math.max(0,(artWidth-.755*sw*scale)*.5);
@@ -818,7 +1028,7 @@ function frame(t,dt){
       // Scale the composited viewport, avoiding a fresh full-screen mask every frame.
       const sx=1-2*x/artWidth, sy=1-2*yPad/viewport;
       game.style.transform='translate3d('+x+'px,'+yPad+'px,0) scale('+sx+','+sy+')';
-      game.style.borderRadius=(sw*.022*(1-zoom))+'px';
+      game.style.borderRadius=p<.72?(sw*.022*(1-zoom))+'px':'';
       art.style.transform='scaleY('+Math.min(viewport/artHeight,1/sy)+')';
       const fit=Math.min(sx,sy);
       game.style.setProperty('--hud-scale',(fit/sx)+','+(fit/sy));
@@ -834,9 +1044,7 @@ function frame(t,dt){
   }
   if(!reduce){
     const raw=clamp((y-height)/Math.max(1,step*max))*max;
-    const center=Math.min(max-1,Math.max(0,raw-.45));
-    const fraction=center-Math.floor(center);
-    const target=Math.floor(center)+smooth(clamp((fraction-.13)/.74));
+    const center=Math.min(max-1,raw<1.45?raw/1.45:raw-.45);
     // Track the user's gesture immediately, settle on one illustration at rest.
     if(delta){
       if(isPlaying)facing=direction;
@@ -846,35 +1054,54 @@ function frame(t,dt){
     const resting=round(center);
     // Ease in and out of a pause without jumping back to a stale scroll position.
     const settle=smooth(clamp((t-lastScroll-90)/250));
-    const goal=target+(resting-target)*settle;
-    if(Math.abs(place-goal)>1 || !stageLive)place=goal;
-    else place+=(goal-place)*(1-Math.exp(-dt/40));
+    const goal=center+(resting-center)*settle;
+    if(Math.abs(place-goal)>1 || !stageLive || scrubbing)place=goal;
+    else {
+      const follow=(goal-place)*(1-Math.exp(-dt/55));
+      const limit=dt/485;
+      place+=Math.max(-limit,Math.min(limit,follow));
+    }
     if(Math.abs(place-resting)<.0005)place=resting;
     else if(stageLive)requestTick();
     changeProject(current(origin+round(place)));
   }else changeProject(current(origin+round(place)));
 
+  stops.style.setProperty('--travel',place/(max-1));
   rail.classList.toggle('visible',y>vh*.25);
   rail.classList.toggle('in-world',isPlaying);
   const proportion=clamp(y/total);
   if(!scrubbing)scrubber.value=round(proportion*1000);
   rail.style.setProperty('--progress',proportion);
-  rail.style.setProperty('--position',proportion*railHeight+'px');
+  rail.style.setProperty('--position',proportion*100+'%');
   const chapter=end.top<vh*.65?'Contact':sectionRects[2].top<vh*.54?'About':
     sectionRects[1].top<vh*.54?'Stack':isPlaying?short(projects[level]):'Home';
-  if(railOutput.textContent!==chapter)railOutput.textContent=chapter;
+  if(railHeight && (hoverPosition!=null || document.activeElement===scrubber))showPreview(proportion,total);
   const description=chapter+' '+round(proportion*100)+'%';
   if(scrubber.getAttribute('aria-valuetext')!==description)scrubber.setAttribute('aria-valuetext',description);
 
+  const exit=clamp(1-sectionRects[1].top/viewport);
+  if(!reduce && exit>0 && exit<1)drawSeam(seam,exit,levels[current(origin-1)]);
+  game.style.setProperty('--exit',reduce?0:smooth(exit));
   if(pic.top<vh&&pic.bottom>0){
-    const scan=reduce?1:smooth(clamp((vh*.95-pic.top)/Math.min(pic.height*.75,vh*.5)));
-    card.style.setProperty('--scan',scan*100+'%');
+    const scan=reduce?1:smooth(clamp((vh*.95-pic.top)/Math.min(pic.height*.85,vh*.56)));
+    develop(scan);
     card.style.rotate=(reduce?-5:-10+scan*5)+'deg';
   }
-  timeline.style.setProperty('--played',(reduce?100:100*clamp((vh*.66-lines.top)/lines.height))+'%');
-  const fill=clamp((vh*.93-qr.top)/(vh*.55));
-  textNodes.forEach((span,i)=>span.style.opacity=reduce?1:.2+clamp(fill*textNodes.length-i+.8)*.8);
-  if(end.top<vh)paintFinish(reduce?1:clamp((vh-end.top)/Math.max(1,Math.min(vh*.72,footerHeight))));
+  if(inHistory){
+    const cursor=vh*.59;
+    timeline.style.setProperty('--played',reduce?1:clamp((cursor-lines.top)/lines.height));
+    milestones.forEach((el,i)=>el.classList.toggle('passed',reduce || markerTops[i]+24<cursor));
+  }
+  if(qr.top<vh && qr.bottom>0){
+    const fill=reduce?1:clamp((vh*.93-qr.top)/Math.min(vh*.55,qr.height+vh*.24));
+    textNodes.forEach((span,i)=>{
+      const highlight=clamp(fill*textNodes.length-i);
+      span.style.opacity=.24+.76*highlight;
+      span.style.translate='0 '+.14*(1-highlight)+'em';
+    });
+    quote.style.setProperty('--line-fill',clamp((fill-.84)/.16));
+  }
+  if(end.top<vh)paintFinish(reduce?1:clamp((vh-end.bottom)/Math.max(1,Math.min(vh*.72,footerHeight-2))));
 }
 scrubber.addEventListener('input',()=>{
   cancelNavigation();
@@ -900,7 +1127,14 @@ addEventListener('scroll',requestTick,{passive:true});
 function resize(){syncLayout=true;requestTick()}
 addEventListener('resize',resize);
 const observer=new ResizeObserver(resize);
-[hero,game,document.body].forEach(el=>observer.observe(el));
+[hero,game].forEach(el=>observer.observe(el));
+document.fonts.ready.then(resize);
+// Opening a timeline entry changes the page length, but the console, name
+// particle mask and level canvases can all keep their current measurements.
+new ResizeObserver(()=>{
+  if(!syncLayout)measureRail();
+  requestTick();
+}).observe(document.body);
 motion.addEventListener('change',configureScroll);
 $('.replay').addEventListener('click',()=>{
   cancelNavigation();

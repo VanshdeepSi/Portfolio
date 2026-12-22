@@ -10,7 +10,9 @@ const levels=[
   ['#311532','#b53b37','#ffae39','#793838','#461f2a','#201623','#ffb437'],
   ['#3245ab','#ed76b0','#ffce83','#965586','#563b7f','#221941','#ffadca'],
   ['#090c28','#303277','#9252ff','#262056','#141436','#0c0b24','#81f2ff'],
-  ['#1e4798','#fb8b6a','#fce57e','#9a4b65','#633550','#25182e','#ffb650']
+  ['#1e4798','#fb8b6a','#fce57e','#9a4b65','#633550','#25182e','#ffb650'],
+  ['#062344','#209da3','#a7ffd7','#307985','#165261','#081e32','#70f9cc'],
+  ['#140d37','#994790','#ff9da5','#6254a2','#362861','#171330','#ff98cd']
 ];
 const ground=232, anchor=440;
 const round=Math.round, {sin,cos,PI}=Math;
@@ -68,15 +70,15 @@ function landscape(id) {
     paint(brushes(c),c);
     return el;
   };
-  const night=[2,3,7].includes(id);
+  const night=[2,3,7,9,10].includes(id);
   const heavens=plane(({r,ellipse,glow,line},c)=>{
     const g=c.createLinearGradient(0,0,0,196);
     g.addColorStop(0,sky);g.addColorStop(.64,haze);g.addColorStop(1,rim);
     r(-anchor,0,anchor*2,270,g);
     for(let i=0;i<1500;i++) r(rand(880)-440,rand(200),rand(4),1,'#ffffff0d');
     if(id!==7){
-      const sx=[-75,-18,65,30,54,-54,-42,0,58][id], sy=[83,112,76,78,79,115,96,0,89][id];
-      const radius=[23,62,24,12,26,48,38,0,36][id];
+      const sx=[-75,-18,65,30,54,-54,-42,0,58,-50,-75][id], sy=[83,112,76,78,79,115,96,0,89,79,65][id];
+      const radius=[23,62,24,12,26,48,38,0,36,27,38][id];
       glow(sx,sy,radius*3.5,rim+'ba');
       ellipse(sx,sy,radius,radius,night?'#e2e7fa':id===1?'#ffde75':'#fff6be');
       if(id===2)ellipse(sx-7,sy-5,21,21,'#375369');
@@ -123,12 +125,12 @@ function landscape(id) {
         const w=45+rand(65);
         poly(tone,x-w,223,x,peak,x+w,223);
         poly(ink+'33',x,peak,x+w,223,x+7,223,x+18,peak+56,x+6,peak+39);
-        if([0,4,7,8].includes(id)){
+        if([0,4,7,8,9].includes(id)){
           poly(id===4?'#ccf5e7':rim+'94',x-w*.26,peak+(223-peak)*.26,x,peak,x+w*.21,peak+(223-peak)*.21,x+3,peak+9,x-5,peak+17,x-7,peak+12);
         }
       }
     }
-    if([1,2,3,5,6,8].includes(id)){
+    if([1,2,3,5,6,8,10].includes(id)){
       for(let row=0;row<2;row++) for(let x=-410;x<410;){
         const w=round(8+rand(18)),y=round(([2,6].includes(id)?72:117)+rand(57)+row*31);
         const tone=row?ink:mid;
@@ -143,7 +145,7 @@ function landscape(id) {
     if(id===3)for(let i=-3;i<=3;i++)
       poly('#edeaff24',i*26,158,i*55-12,0,i*55+13,0);
     for(let y=192;y<234;y++) r(-440,y,880,1,ink+'88');
-    if(id===7||id===6||id===0){
+    if([0,6,7,9,10].includes(id)){
       r(-440,187,880,44,mid);
       for(let i=0;i<860;i++){
         const y=rand(44)+187;
@@ -153,9 +155,9 @@ function landscape(id) {
   });
   const hero=plane((b,c)=>paintLandmark(id,b,c,rand,levels[id]));
   const verge=plane(({r,line,poly,ellipse})=>{
-    if([0,4,7].includes(id)) {
+    if([0,4,7,9].includes(id)) {
       for(let i=0;i<160;i++){
-        const x=round(rand(880)-440), h=round(Math.min(72,Math.abs(x)*.49)*rand()+7);
+        const x=round(rand(880)-440), h=round(Math.min(id===9?12:72,Math.abs(x)*.49)*rand()+7);
         const y=232-h;
         const tone=rand()>.5?ink:mid;
         for(let j=0;j<4;j++){
@@ -400,6 +402,83 @@ function paintLandmark(id,{r,line,ellipse,poly,glow,textAt},c,random,palette) {
     line(2,51,-8,147,'#ddf6ff');line(-8,147,-63,182,'#f6f1ff');line(-63,182,69,182,'#78eeff',2);
     glow(-9,128,49,'#c3faffcf');glow(2,53,21,'#fffbffff');
     for(let i=0;i<80;i++)r(random(200)-100,190+random(24),random(19),1,spectrum[i%7]+'99');
+  } else if(id===9){
+    // Airfall. A broadcast microphone hangs between two live signal traces.
+    const mint='#89ffcc', pearl='#defff5', teal='#146e75';
+    glow(0,107,111,'#46fac378');
+    for(const side of [-1,1]){
+      for(const k of [63,75]){
+        for(let j=-38;j<39;j++){
+          const a=j*.017;
+          r(side*cos(a)*k,100+sin(a)*k,2,2,j%4===0?pearl:mint+'86');
+        }
+      }
+      const x=side*119;
+      r(x,47,2,15,mint);r(x,47,-14*side,2,mint);
+      r(x,140,2,15,mint);r(x,154,-14*side,2,mint);
+      r(side*42-3,106,6,19,ink);ellipse(side*42,111,5,5,pearl);
+      ellipse(side*42,111,3,3,teal);
+    }
+    // Chrome stand, shock mount and shaded capsule.
+    ellipse(0,210,70,7,ink);ellipse(0,207,48,5,mint);
+    r(-41,201,82,6,ink);r(-34,199,68,3,pearl);r(-23,203,62,2,teal);
+    r(-10,160,20,40,ink);r(-7,163,6,36,mint);r(-6,167,2,32,pearl);
+    for(let i=0;i<=140;i++){
+      const a=i/140*PI;
+      r(42*cos(a)-4,123+42*sin(a)-4,9,9,ink);
+      r(42*cos(a)-2,123+42*sin(a)-2,4,4,pearl);
+    }
+    for(const [k,tone] of [[36,ink],[33,pearl],[30,'#49c7af'],[27,'#164258'],[24,ink]]){
+      ellipse(0,78,k,k,tone);ellipse(0,115,k,k,tone);r(-k,78,k*2+1,37,tone);
+    }
+    for(let j=-8;j<=8;j++){
+      const y=96+j*5,w=round(21-Math.max(0,Math.abs(j)-4)**2*.82);
+      r(-w,y,w*2,2,teal);r(-w,y,round(w*.65),2,mint);
+    }
+    r(-34,97,69,18,ink);r(-32,97,65,2,mint);
+    ellipse(0,106,5,5,'#39f2a0');glow(0,106,22,'#36ff8da6');
+    // Desktop pointer beside the active control.
+    poly(ink,64,132,95,158,83,160,91,176,82,181,73,164,64,172);
+    poly(pearl,67,139,88,156,78,157,87,175,83,177,74,159,67,166);
+    for(const [x,y] of [[56,127],[76,129],[62,119]])r(x,y,3,3,pearl);
+  } else if(id===10){
+    // meniq. A glass media player set against the city and reflected in the water.
+    const pink='#ff83da', blue='#8ceaff', lilac='#c5bcff';
+    glow(0,116,128,'#a061ff92');
+    const panel=(x,y,w,h,col)=>{
+      r(x+6,y,w-12,h,col);r(x,y+6,w,h-12,col);r(x+2,y+2,w-4,h-4,col);
+    };
+    panel(-114,48,228,137,ink);
+    panel(-112,50,224,131,lilac);
+    panel(-110,52,220,127,'#281d4e');
+    poly('#473471',-108,56,31,56,-42,176,-108,176);
+    r(-97,52,191,1,ivory);
+    // Album record with pixel grooves and a contrasting paper label.
+    const x=-51,y=114;
+    ellipse(x,y,49,49,ink);ellipse(x,y,46,46,pink);ellipse(x,y,45,45,black);
+    for(let k=22;k<45;k+=4){
+      for(let i=0;i<140;i++){
+        const a=i*PI/70;
+        r(x+cos(a)*k,y+sin(a)*k,1,1,cos(2*a-2)>.52?'#9366b7':'#352a53');
+      }
+    }
+    ellipse(x,y,20,20,pink);ellipse(x,y,17,17,'#e64b91');
+    ellipse(x,y,6,6,ivory);ellipse(x,y,3,3,ink);glow(x,y,39,'#fc399841');
+    panel(-34,42,68,15,black);r(-10,48,19,3,'#736999');r(19,48,3,3,blue);
+    r(13,72,67,3,lilac);r(13,78,43,2,'#a288c9');
+    r(14,125,76,2,'#796698');r(14,125,44,2,pink);ellipse(58,126,3,3,ivory);
+    ellipse(52,150,14,14,blue);r(47,144,3,12,ink);r(54,144,3,12,ink);
+    for(const s of [-1,1]){
+      const tx=52+s*32;
+      poly(blue,tx-s*4,144,tx+s*4,150,tx-s*4,157);r(tx+s*5,144,2,12,blue);
+    }
+    panel(-83,195,166,23,black);r(-74,195,148,1,lilac);
+    for(let i=0;i<9;i++){
+      const dx=-72+i*16;
+      r(dx,201,12,11,[pink,blue,lilac,'#ffbd6d'][i%4]);
+      r(dx+2,203,6,2,ivory);r(dx+4,207,5,3,mid);
+    }
+    for(let i=0;i<32;i++)r(random(250)-125,218+random(10),random(16),1,pink+'75');
   } else {
     // Parcel truck, road markers and a routed path.
     let last;
@@ -509,6 +588,18 @@ function weather(c,id,x,t,w) {
   } else if(id===6){
     const s=(t*.022)%66;
     for(let a=0;a<PI*2;a+=.02)r(x+cos(a)*s,192+sin(a)*s*.18,1,1,'#ffcdedbb');
+  } else if(id===9){
+    for(let i=0;i<17;i++){
+      const h=1+round((1+sin(t*.005-i*.63))*8*(.6+.4*cos(i*2+t*.003)));
+      for(const dir of [-1,1])r(x+dir*(52+i*5)-1,99-h,3,2*h+1,i%3?'#92ffd2':'#dcfff6');
+    }
+  } else if(id===10){
+    for(let i=0;i<16;i++){
+      const h=3+round((1+sin(t*.004+i*.71))*6*(1+.6*cos(i*3+t*.002)));
+      r(x+13+i*5,103-h,3,2*h,i<7?'#8ceaff':'#ff83da');
+    }
+    const a=t*.0018;
+    r(x-52+cos(a)*12,113+sin(a)*12,3,3,'#fff6bb');
   } else {
     for(let i=0;i<19;i++)r((w*2-((t*.18+i*53)%w))%w,180+i*13%40,10+i*7%21,1,'#ffd39c60');
   }
@@ -534,6 +625,31 @@ function floorTrack(c,w,id,miles) {
   for(let x=-round(miles*245)%26;x<w;x+=26){
     r(x,ground,2,6,base);r(x+5,ground+3,11,1,rock);
     r(x,ground+7,19,1,shadow);r(x+9,ground+9,2,1,rock);
+  }
+}
+
+// The two cameras meet along a pixel-stepped front. Copy complete scan strips
+// so the silhouettes stay opaque even at the midpoint of a slow crossing.
+export function crossWorlds(c, incoming, mix, from, to) {
+  const w=incoming.width, edge=w*(1.18-1.36*mix);
+  const {r}=brushes(c);
+  const flare=sin(PI*mix), light=levels[to][6], trail=levels[from][6];
+  for(let y=0; y<270; y+=3){
+    const row=y/3, jitter=sin(row*76.1)*.5+cos(row*23.4)*.5;
+    const bend=(y-135)*.19+sin(y*.055+mix*7)*6;
+    const x=round(edge+flare*(bend+jitter*13));
+    if(x>w+32)continue;
+    const left=Math.max(0,x);
+    if(left<w)c.drawImage(incoming,left,y,w-left,3,left,y,w-left,3);
+    if(x< -36)continue;
+    const length=round((jitter+1)*13*flare);
+    r(x-length,y,length,3,trail+'77');
+    r(x-3,y,4,3,trail);
+    r(x+1,y,5,3,light);
+    r(x-1,y,3,3,'#fffad9');
+    r(x+6,y,length,3,light+'55');
+    if(row%3===0)r(x+length+9,y,3,3,light);
+    if(row%4===0)r(x-length-11,y,6,1,'#fff6cd');
   }
 }
 

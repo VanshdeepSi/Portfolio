@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f5f4ed">
-<title>Vanshdeep Singh Bagga — Interactive Web &amp; Applied AI</title>
-<meta name="description" content="Vanshdeep Singh Bagga, Electronics & Computer Engineering student at TIET. Explore interactive web, full-stack and applied AI projects.">
+<title>Vanshdeep Singh Bagga — Web, Windows &amp; Applied AI</title>
+<meta name="description" content="Explore Vanshdeep Singh Bagga’s web apps, Windows tools and applied AI projects, from a live 3D sports stadium to Airfall and meniq.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/favicon-16x16.png" sizes="16x16" type="image/png">
@@ -68,6 +68,7 @@
 <div id="home" class="launch">
 <div class="pin">
 <section class="hero dotfield" aria-label="Introduction" tabindex="-1">
+  <canvas class="transfer" aria-hidden="true"></canvas>
   <div class="spread">
     <div class="intro">
       <div class="open mono"><span class="led"></span>Open to internships</div>
@@ -80,7 +81,7 @@
         </span>
         <span class="name-line"><span>Singh Bagga</span></span>
       </h1>
-      <p class="intro-copy">Engineering student at TIET building interactive web &amp; applied AI.</p>
+      <p class="intro-copy">Engineering student at TIET building web apps, Windows tools and applied AI.</p>
       <div class="ctas flex">
         <a class="pill" href="#work">View work <svg class="ico"><use href="#down"/></svg></a>
         <a class="social" href="https://github.com/VanshdeepSi" aria-label="GitHub" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><use href="#gh"/></svg></a>
@@ -151,7 +152,7 @@
       <p id="tagline"></p>
       <div class="game-actions flex">
         <button class="pill" id="read-case" data-project="0">Case study <svg class="ico"><use href="#ne"/></svg></button>
-        <a class="flex" id="visit" target="_blank" rel="noopener noreferrer">Live site <svg class="ico"><use href="#ne"/></svg></a>
+        <a class="flex" id="visit" target="_blank" rel="noopener noreferrer"><span>Live site</span> <svg class="ico"><use href="#ne"/></svg></a>
       </div>
     </div>
     <div class="bar between">
@@ -171,18 +172,22 @@
 </div>
 <aside class="rail" aria-label="Page navigation">
   <input type="range" min="0" max="1000" value="0" aria-label="Scroll through the portfolio">
-  <span class="rail-track"><i></i></span>
-  <output class="mono" aria-hidden="true">Home</output>
+  <span class="rail-track" aria-hidden="true"><i></i><span class="rail-ticks"></span></span>
+  <output aria-hidden="true">
+    <canvas width="320" height="154"></canvas>
+    <span class="between"><b>Home</b><small class="mono"></small></span>
+  </output>
 </aside>
 <section id="stack" class="wrap" aria-labelledby="stack-title">
+  <canvas class="seam" height="48" aria-hidden="true"></canvas>
   <div class="between stack-top" data-reveal>
     <h2 class="title" id="stack-title">Tech stack<span>.</span></h2>
     <p>Press a key to see where I used it.</p>
   </div>
-  <div class="keyboard grain" data-reveal>
+  <div class="keyboard">
     <div class="key-info mono between">
       <div class="flex"><svg class="mark" viewBox="0 0 100 34"><use href="#vsb"/></svg><span>Developer keyboard</span></div>
-      <div class="flex"><i class="led"></i>23 keys</div>
+      <div class="flex"><i class="led"></i>25 keys</div>
     </div>
     <div class="key-rows"></div>
   </div>
@@ -193,7 +198,7 @@
   <div class="wrap">
     <div class="bio">
       <div class="photo grain" data-reveal>
-        <div class="negative"><img class="photo-pixels" alt="" aria-hidden="true"><span></span></div>
+        <canvas class="negative" aria-hidden="true" width="128" height="128"></canvas>
         <img src="/assets/portrait.png" alt="Vanshdeep Singh Bagga" width="640" height="640" loading="lazy">
         <svg class="badge" viewBox="0 0 13 11" aria-hidden="true"></svg>
         <div class="photo-strip mono between"><span>Vanshdeep Singh Bagga</span> <span>ENC ’29</span></div>
@@ -204,10 +209,10 @@
         <p class="place flex mono" data-reveal><svg class="ico"><use href="#globe"/></svg> Patiala / Delhi, IN</p>
       </div>
     </div>
-    <div class="history">
-      <h3 class="mono" data-reveal>Experience &amp; education</h3>
+    <section class="history" aria-labelledby="history-title" id="history">
+      <h3 class="title" data-reveal id="history-title">Education &amp; experience<span>.</span></h3>
       <div id="timeline"></div>
-    </div>
+    </section>
   </div>
 </section>
 <div class="manifesto">
@@ -232,6 +237,11 @@
     </div>
   </div>
 </footer>
+
+<div class="warp" aria-hidden="true" hidden>
+  <div class="shutters"></div>
+  <div class="warp-label"><canvas width="160" height="41"></canvas><span></span></div>
+</div>
 
 <dialog id="case" aria-labelledby="case-title">
   <div class="case-top between">

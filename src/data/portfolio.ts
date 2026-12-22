@@ -28,6 +28,7 @@ export interface PortfolioProject {
   libraries: string[];
   liveUrl?: string;
   repoUrl?: string;
+  hubUrl?: string;
   image: string;
   featured: boolean;
   theme: ProjectTheme;
@@ -50,12 +51,14 @@ export interface SkillLibraryItem {
 
 export interface JourneyMilestone {
   id: string;
+  year: number;
   period: string;
-  kind: 'EDUCATION' | 'EXPERIENCE' | 'COMMUNITY' | 'FLAGSHIP';
+  kind: 'Education' | 'Experience' | 'Community' | 'Projects';
   title: string;
   organization: string;
-  location: string;
+  location?: string;
   detail: string;
+  work?: { project: string; contribution: string }[];
 }
 
 export const PORTFOLIO_DATA = {
@@ -65,9 +68,9 @@ export const PORTFOLIO_DATA = {
     monogram: 'VSB',
     handle: 'VanshdeepSi',
     roleHeadline: 'Electronics & Computer Engineering · Full-Stack & Applied AI',
-    heroIntro: 'Engineering student at TIET building interactive web & applied AI.',
+    heroIntro: 'Engineering student at TIET building web apps, Windows tools and applied AI.',
     studioPassBio:
-      'Currently studying at TIET Patiala, splitting time between shipping full-stack web apps, exploring creative frontend craft, and training applied ML models.',
+      'I study Electronics & Computer Engineering at TIET in Patiala. I build tools for the web and Windows, from a live 3D stadium to a voice assistant that can guide you around your desktop.',
     location: 'Patiala / Delhi, IN',
     coordinates: '30.3564° N · 76.3647° E',
     portrait: '/assets/portrait.png',
@@ -353,6 +356,68 @@ export const PORTFOLIO_DATA = {
       featured: false,
       theme: { bg: '#0A0E12', cardBg: '#11181F', accent: '#10B981', polarity: 'dark' },
     },
+    {
+      id: 'airfall',
+      index: '10',
+      title: 'Airfall',
+      tagline: 'A Windows voice assistant that can show you where to click or carry out the steps for you.',
+      year: '2026',
+      category: 'Desktop AI',
+      role: 'Windows & AI Developer',
+      summary:
+        'Airfall brings voice and screen assistance to Windows 10 and 11. Ask it to arrange windows, point out a control or walk through a task in English, Hindi or Hinglish.',
+      challenge:
+        'A button can move when a window changes monitors or display scaling. Users also need to choose whether the assistant explains a task or takes action.',
+      solution:
+        'I adapted Freefall for Windows, connecting a native Rust interface to a Python worker. Windows UI Automation locates controls and a Direct2D overlay highlights them without blocking clicks.',
+      highlights: [
+        'Guide draws instructions on screen. Drive carries them out, Watch observes changes and Dry previews a plan.',
+        'A double press of Escape stops the current task.',
+        'Users can switch between supported cloud providers and local Ollama models.',
+      ],
+      architecture: {
+        interface: 'Rust, WebView2 and Direct2D overlays',
+        logic: 'Python worker, Windows UI Automation and speech input',
+        infrastructure: 'Local Windows app with optional cloud models and a TypeScript launch site on Cloudflare Workers',
+      },
+      libraries: ['Rust', 'Python', 'Direct2D', 'WebView2', 'TypeScript', 'GSAP', 'Lenis', 'Cloudflare Workers'],
+      liveUrl: 'https://airfall.vanshdeepsb.workers.dev/',
+      repoUrl: 'https://github.com/VanshdeepSi/Airfall',
+      image: '/assets/projects/airfall.webp',
+      featured: true,
+      theme: { bg: '#081C31', cardBg: '#0B3241', accent: '#70F9CC', polarity: 'dark' },
+    },
+    {
+      id: 'meniq',
+      index: '11',
+      title: 'meniq',
+      tagline: 'A custom Windows desktop with a dynamic notch, synced lyrics and a phone that doubles as a trackpad.',
+      year: '2026',
+      category: 'Windows UI',
+      role: 'Desktop Application Developer',
+      summary:
+        'meniq puts media controls, notifications and file sharing in a notch at the top of the screen. A matching taskbar, Start menu and control centre complete the desktop.',
+      challenge:
+        'The notch needs to expand for different tasks without covering a maximised app. Lyrics need to follow the music while preserving the shape and reading direction of each script.',
+      solution:
+        'I built the Windows interface in C# with SkiaSharp and used HarfBuzz to shape text. The lyric renderer reads timed lines and words, while a companion web app connects a phone to the desktop.',
+      highlights: [
+        'Switch between a docked taskbar and a floating one, with a live preview in Settings Studio.',
+        'Display synchronised lyrics in scripts including Gurmukhi, Devanagari and Arabic.',
+        'Use meniq Link to control the pointer, share clipboard text or drop files into the desktop shelf.',
+      ],
+      architecture: {
+        interface: 'C# and .NET 10 with native Win32 and DWM integration',
+        logic: 'SkiaSharp rendering, HarfBuzz text shaping and LRC or TTML lyric timing',
+        infrastructure: 'Windows 10 and 11 desktop app with a mobile web companion',
+      },
+      libraries: ['C#', '.NET 10', 'SkiaSharp', 'HarfBuzz', 'Win32', 'DWM'],
+      repoUrl: 'https://github.com/VanshdeepSi/meniq',
+      hubUrl: 'https://meniq-beta.vercel.app/',
+      image: '/assets/projects/meniq.webp',
+      featured: true,
+      theme: { bg: '#140D37', cardBg: '#251646', accent: '#FF98CD', polarity: 'dark' },
+    },
   ] satisfies PortfolioProject[],
   skillsAndLibraries: [
     // Frontend & Motion (8)
@@ -378,7 +443,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'typescript',
       tier: 'core',
-      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'meridian', 'bhurakshak', 'areavibe'],
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'meridian', 'bhurakshak', 'areavibe', 'airfall'],
     },
     {
       id: 'tailwind',
@@ -394,7 +459,7 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'gsap',
       tier: 'core',
-      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist'],
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'airfall'],
     },
     {
       id: 'threejs',
@@ -418,9 +483,25 @@ export const PORTFOLIO_DATA = {
       category: 'Frontend & Motion',
       iconKey: 'lenis',
       tier: 'daily',
-      usedInProjectIds: ['meridian'],
+      usedInProjectIds: ['meridian', 'airfall'],
     },
-    // Languages & Core (5)
+    // Languages & Core (7)
+    {
+      id: 'rust',
+      name: 'Rust',
+      category: 'Languages & Core',
+      iconKey: 'rust',
+      tier: 'specialized',
+      usedInProjectIds: ['airfall'],
+    },
+    {
+      id: 'csharp',
+      name: 'C#',
+      category: 'Languages & Core',
+      iconKey: 'csharp',
+      tier: 'specialized',
+      usedInProjectIds: ['meniq'],
+    },
     {
       id: 'cpp',
       name: 'C++',
@@ -435,7 +516,7 @@ export const PORTFOLIO_DATA = {
       category: 'Languages & Core',
       iconKey: 'python',
       tier: 'core',
-      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection', 'routemind'],
+      usedInProjectIds: ['bhurakshak', 'tata-steel-crack-detection', 'routemind', 'airfall'],
     },
     {
       id: 'fastapi',
@@ -501,7 +582,7 @@ export const PORTFOLIO_DATA = {
       category: 'Infrastructure',
       iconKey: 'cloudflare',
       tier: 'core',
-      usedInProjectIds: ['thapar-elc', 'meridian'],
+      usedInProjectIds: ['thapar-elc', 'meridian', 'airfall'],
     },
     {
       id: 'turso',
@@ -541,59 +622,80 @@ export const PORTFOLIO_DATA = {
       category: 'Infrastructure',
       iconKey: 'git',
       tier: 'daily',
-      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'meridian', 'bhurakshak'],
+      usedInProjectIds: ['thapar-elc', 'car-planet', 'the-mentalist', 'meridian', 'bhurakshak', 'airfall', 'meniq'],
     },
   ] satisfies SkillLibraryItem[],
   journey: [
     {
+      id: 'nk-bagrodia',
+      year: 2025,
+      period: 'Class of 2025',
+      kind: 'Education',
+      title: 'Senior Secondary Education',
+      organization: 'N. K. Bagrodia Public School',
+      location: 'Sector 9, Rohini, Delhi',
+      detail: 'I completed Class XII in Rohini in 2025 and began my engineering degree at TIET that year.',
+    },
+    {
       id: 'tiet-enc',
-      period: '2025 — 2029',
-      kind: 'EDUCATION',
-      title: 'B.E. Electronics & Computer Engineering (ENC ’29)',
+      year: 2025,
+      period: '2025 – 2029',
+      kind: 'Education',
+      title: 'B.E. Electronics & Computer Engineering',
       organization: 'Thapar Institute of Engineering & Technology (TIET)',
       location: 'Patiala, Punjab',
-      detail:
-        'Building a foundation across computer architecture, C++ data structures & algorithms, embedded systems, and applied machine learning.',
-    },
-    {
-      id: 'meridian-build',
-      period: '2026',
-      kind: 'FLAGSHIP',
-      title: '3D Web & Edge Developer',
-      organization: 'MERIDIAN — 3D Live Sports Hub',
-      location: 'Patiala, IN',
-      detail:
-        'Built a 4-zone scroll-driven Three.js sports platform powered by a Cloudflare Worker live sports proxy, URL-encoded bracket builder, and rules atlas.',
-    },
-    {
-      id: 'carplanet-eng',
-      period: '2026',
-      kind: 'EXPERIENCE',
-      title: 'Full-Stack Developer',
-      organization: 'Car Planet',
-      location: 'New Delhi, IN',
-      detail:
-        'Engineered the production dealership platform (Next.js + Supabase PostgreSQL), EMI tools, test-drive and sell-car funnels, WhatsApp alerts, and custom inventory CMS.',
-    },
-    {
-      id: 'project-seal',
-      period: '2026',
-      kind: 'EXPERIENCE',
-      title: 'AI Evaluation Specialist',
-      organization: 'Project Seal (Handshake Fellowship)',
-      location: 'Remote',
-      detail:
-        'Evaluated frontier AI reasoning traces, edge-case code generation, and factual grounding against strict verification rubrics.',
+      detail: 'Studying computer architecture, data structures and algorithms in C++, embedded systems and applied machine learning.',
     },
     {
       id: 'mlsc-tiet',
-      period: 'AUG 2025 — PRESENT',
-      kind: 'COMMUNITY',
+      year: 2025,
+      period: 'Aug 2025 – Present',
+      kind: 'Community',
       title: 'Technical Member',
       organization: 'Microsoft Learn Student Chapter (MLSC), TIET',
-      location: 'Patiala, IN',
-      detail:
-        'Collaborating with campus engineers on full-stack software tooling, web experiences, and hands-on technical workshops.',
+      location: 'Patiala, Punjab',
+      detail: 'I work with other student developers on campus web tools and help run hands-on technical workshops.',
+    },
+    {
+      id: 'full-stack',
+      year: 2026,
+      period: '2026',
+      kind: 'Experience',
+      title: 'Full-Stack Developer',
+      organization: 'Client, campus and independent projects',
+      location: 'Delhi & Patiala',
+      detail: 'I built a dealership CMS that sends test-drive requests to WhatsApp and a portal for TIET students and faculty. For MERIDIAN, I connected a live scores API to a 3D stadium using Three.js and Cloudflare Workers.',
+      work: [
+        { project: 'car-planet', contribution: 'Inventory CMS and test drives' },
+        { project: 'thapar-elc', contribution: 'Student and faculty portal' },
+        { project: 'the-mentalist', contribution: 'Live competition terminal' },
+        { project: 'meridian', contribution: '3D stadium and live scores' },
+        { project: 'areavibe', contribution: 'Neighbourhood scoring map' },
+        { project: 'routemind', contribution: 'Delivery risk dashboard' },
+      ],
+    },
+    {
+      id: 'project-seal',
+      year: 2026,
+      period: '2026',
+      kind: 'Experience',
+      title: 'AI Evaluation Specialist',
+      organization: 'Project Seal · Handshake Fellowship',
+      location: 'Remote',
+      detail: 'I reviewed AI responses against evaluation rubrics, checked factual claims and assessed whether generated code handled edge cases.',
+    },
+    {
+      id: 'windows-apps',
+      year: 2026,
+      period: 'Dec 2026',
+      kind: 'Projects',
+      title: 'Windows Desktop Development',
+      organization: 'Independent software projects',
+      detail: 'I built a voice assistant with a native Rust interface and a desktop customisation suite in C#. Both focus on getting everyday tasks done without leaving the active window.',
+      work: [
+        { project: 'airfall', contribution: 'Voice and screen assistance' },
+        { project: 'meniq', contribution: 'Desktop controls and lyrics' },
+      ],
     },
   ] satisfies JourneyMilestone[],
 };
