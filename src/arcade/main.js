@@ -640,10 +640,10 @@ $('.key-rows').innerHTML=rows.map(name=>`
   </div>`).join('');
 function selectSkill(s) {
   $$('.key').forEach(k=>k.setAttribute('aria-pressed',String(k.dataset.skill===s.id)));
+  const related=projects.flatMap((p,i)=>s.usedInProjectIds.includes(p.id)?[i]:[]);
   $('#matches').innerHTML=`
-    <div class="readout"><strong>${s.name}</strong><span class="mono">${s.tier} · ${s.usedInProjectIds.length} project${s.usedInProjectIds.length===1?'':'s'}</span></div>
-    <div id="related">${s.usedInProjectIds.map((id,j)=>{
-      const i=projects.findIndex(p=>p.id===id);
+    <div class="readout"><strong>${s.name}</strong><span class="mono">${s.tier} · ${related.length} project${related.length===1?'':'s'}</span></div>
+    <div id="related">${related.map((i,j)=>{
       return `<button data-project="${i}" style="animation-delay:${35*j}ms">${short(projects[i])}${icon('ne')}</button>`;
     }).join('')}</div>`;
 }

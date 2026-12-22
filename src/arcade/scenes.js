@@ -1,6 +1,24 @@
+import { PORTFOLIO_DATA } from '../data/portfolio';
+
+// Scene numbers select the landmark, weather and random seed, independent of rank.
+const sceneByProject={
+  'thapar-elc': 0,
+  'car-planet': 1,
+  'the-mentalist': 2,
+  meridian: 3,
+  bhurakshak: 4,
+  'tata-steel-crack-detection': 5,
+  areavibe: 6,
+  'prism-web': 7,
+  routemind: 8,
+  airfall: 9,
+  meniq: 10
+};
+const sceneIds=PORTFOLIO_DATA.projects.map(project=>sceneByProject[project.id]);
+
 // Each level is painted once into separate depth planes. A scene moves through
 // the LCD, the project stage and the level map with the same camera coordinates.
-const levels=[
+const palettes=[
   // sky, horizon, rim light, far ridge, midground, shadows, action colour
   ['#225bb2','#74ceee','#ffe5ac','#6576ad','#344979','#12213b','#ffbb51'],
   ['#341964','#ea5262','#ffca64','#90456e','#522f60','#1b1837','#ff9650'],
@@ -14,6 +32,7 @@ const levels=[
   ['#062344','#209da3','#a7ffd7','#307985','#165261','#081e32','#70f9cc'],
   ['#140d37','#994790','#ff9da5','#6254a2','#362861','#171330','#ff98cd']
 ];
+const levels=sceneIds.map(id=>palettes[id]);
 const ground=232, anchor=440;
 const round=Math.round, {sin,cos,PI}=Math;
 function seeded(seed) {
@@ -63,7 +82,7 @@ function brushes(c){
 const worlds=[];
 function landscape(id) {
   if(worlds[id]) return worlds[id];
-  const [sky,haze,rim,hills,mid,ink,accent]=levels[id],rand=seeded(id+293);
+  const [sky,haze,rim,hills,mid,ink,accent]=palettes[id],rand=seeded(id+293);
   const plane=paint=>{
     const el=surface(2*anchor,270), c=el.getContext('2d');
     c.translate(anchor,0);
@@ -153,7 +172,7 @@ function landscape(id) {
       }
     }
   });
-  const hero=plane((b,c)=>paintLandmark(id,b,c,rand,levels[id]));
+  const hero=plane((b,c)=>paintLandmark(id,b,c,rand,palettes[id]));
   const verge=plane(({r,line,poly,ellipse})=>{
     if([0,4,7,9].includes(id)) {
       for(let i=0;i<160;i++){
@@ -554,7 +573,7 @@ function player(c,x,y,phase,facing,jump,scale=1) {
 }
 
 function weather(c,id,x,t,w) {
-  const {r,line,glow,ellipse}=brushes(c), glowColor=levels[id][6];
+  const {r,line,glow,ellipse}=brushes(c), glowColor=palettes[id][6];
   if(id===2||id===4){
     for(let i=0;i<115;i++){
       const xx=(i*79-t*.014)%w, yy=(i*11+t*.09)%233;
@@ -604,7 +623,8 @@ function weather(c,id,x,t,w) {
     for(let i=0;i<19;i++)r((w*2-((t*.18+i*53)%w))%w,180+i*13%40,10+i*7%21,1,'#ffd39c60');
   }
 }
-function renderScene(c,w,id,drift,t,still=false){
+function renderScene(c,w,index,drift,t,still=false){
+  const id=sceneIds[index];
   const planes=landscape(id);
   const dx=round(w*.71), wind=still?0:sin(t*.00028)*12;
   // Static planes are wider than the camera to allow generous parallax at the edges.
@@ -664,8 +684,8 @@ export function warmScenes(count) {
       document.addEventListener('visibilitychange', () => idle(warm), {once: true});
       return;
     }
-    while (index < count && worlds[index]) index++;
-    if (index < count) landscape(index++);
+    while (index < count && worlds[sceneIds[index]]) index++;
+    if (index < count) landscape(sceneIds[index++]);
     if (index < count) idle(warm);
   }
   idle(warm);

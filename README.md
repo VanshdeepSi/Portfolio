@@ -20,9 +20,9 @@ npm run preview
 
 ## Editing
 
-- Edit projects, skills and experience in `src/data/portfolio.ts`.
+- Edit projects, skills and experience in `src/data/portfolio.ts`. The project list sets the display order and level numbers.
 - The timeline groups milestones by their starting year and keeps their order within each year. Add a project ID and contribution to a milestone’s `work` list to link its case study.
 - Edit the console markup in `index.html` and its styles in `src/arcade/arcade.css`.
-- The controls and animation loop live in `src/arcade/main.js`. Each project has a matching illustration and palette in `src/arcade/scenes.js`, in project order.
+- The controls and animation loop live in `src/arcade/main.js`. In `src/arcade/scenes.js`, `sceneByProject` links each project ID to its illustration and palette.
 - The name particles, navigation shutters, portrait reveal and transition into the tech stack live in `src/arcade/motion.js`. They share the page's animation loop.
 - Local fonts and their licenses live under `public/fonts/`.
