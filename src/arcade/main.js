@@ -372,7 +372,9 @@ function control(key) {
     preview=true;toolsOpen=false;jumpPlayer();
   } else {
     facing=key==='left'?-1:1;
-    setOrder(current(origin+facing));preview=true;toolsOpen=false;
+    // The portrait sits between the last and first project previews.
+    const next=preview?current(origin+facing):(facing===1?0:max-1);
+    setOrder(next);preview=true;toolsOpen=false;
     play([392+40*origin]);
     if(!motion.matches)lcd.animate([{filter:'brightness(1.65)'},{filter:'none'}],{duration:255});
   }
