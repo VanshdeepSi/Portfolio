@@ -141,12 +141,11 @@ function avatarTrack(c,w,x,t,miles,walk,mini=false,crossing=0){
 
 // One controller drives both the tiny screen and the full-width scene.
 const canvas=$('#stage'), screen=$('.screen'), scene=canvas.getContext('2d',{alpha:false});
-const art=$('.panorama'), game=$('.world'), launch=$('.launch'), travel=$('#work');
+const art=$('.panorama'), shade=$('.shade'), game=$('.world'), launch=$('.launch'), travel=$('#work');
 const photo=new Image();
 photo.src='assets/pocket.png';
 const demo=surface(365,270), demoPen=demo.getContext('2d');
 const max=projects.length, current=n=>(n%max+max)%max;
-launch.style.setProperty('--level-count',max);
 const map=$('#map'), help=$('#help');
 let level=0, preview=false, toolsOpen=false, origin=0, place=0, miles=0;
 let phase=0, isPlaying=false, lcdLive=true, stageLive=false, look=0;
@@ -172,14 +171,17 @@ function portrait(t) {
 function renderPocket(t){
   // The portrait opens like a raster display. Both displays then share the camera.
   if(phase>=.22){
-    if(!preview && phase<.44){
+    const open=preview?1:smooth(clamp((phase-.22)/.18));
+    const h=round(open*58);
+    if(h<58){
       portrait(t);
-      const open=smooth(clamp((phase-.22)/.22));
-      const h=round(open*58);
       if(!h)return;
-      ctx.drawImage(canvas,0,135-h*270/116,canvas.width,h*540/116,0,58-h,160,h*2);
+    }
+    const w=canvas.width*cropX, half=135*cropY*h/58;
+    ctx.drawImage(canvas,(canvas.width-w)/2,135-half,w,2*half,0,58-h,160,h*2);
+    if(h<58){
       box(0,58-h,160,1,ivoryText);box(0,57+h,160,1,ivoryText);
-    }else ctx.drawImage(canvas,0,0,160,116);
+    }
     return;
   }
   if(!preview){portrait(t);return}
@@ -224,7 +226,7 @@ function paintLevel(t) {
   avatarTrack(scene,w,w*runner,t,miles,t<movingUntil,false,crossing);
 }
 // Advance scrolling, layout and canvas in this order, once per display frame.
-let dirty=true, lastFrame=0, scrollClock=0;
+let dirty=true, lastFrame=0, scrollClock=0, slowFrames=0;
 function paint(t){
   paintJob=0;
   if(document.hidden)return;
@@ -241,7 +243,13 @@ function paint(t){
     }
     return;
   }
-  const gap=t-lastFrame, dt=gap>100?16.67:Math.max(0,gap);
+  const gap=t-lastFrame, dt=gap>250?16.67:Math.max(0,Math.min(gap,50));
+  // A sustained low frame rate is more useful than a device-name heuristic.
+  // Drop decorative layers once per visit, without changing the scroll range.
+  if(slowFrames<5 && (lcdLive || stageLive) && lastFrame && gap>0 && gap<500 && !motion.matches){
+    slowFrames=gap>28?slowFrames+1:Math.max(0,slowFrames-1);
+    if(slowFrames===5)document.documentElement.classList.add('light-effects');
+  }
   lastFrame=t;
   scrollClock+=dt;
   scroller?.raf(scrollClock);
@@ -438,7 +446,7 @@ function setOrder(first) {
   $$('button',stops).forEach(b=>b.onclick=()=>goLevel(Number(b.dataset.id)));
 }
 setOrder(0);
-function changeProject(id){
+function changeProject(id,fast=false){
   if(showing===id)return;
   const p=projects[id];
   level=showing=id;
@@ -464,21 +472,20 @@ function changeProject(id){
   $('.prev').setAttribute('aria-label',id===origin?'Return to console':'Previous level');
   arrivals.forEach(animation=>animation.cancel());
   arrivals=[];
-  if(motion.matches || !stageLive || (destination!==null && destination!==id))return;
-  // A single title layer on phones keeps long names as cheap as short ones.
-  // Hold animation references so rapid changes don't force a style/layout flush.
-  if(stacked.matches){
-    arrivals.push(name.animate([
-      {opacity:0,transform:'translate3d('+facing*14+'px,8px,0)'},
-      {opacity:1,transform:'none'}
-    ],{duration:320,easing:'cubic-bezier(.2,.75,.25,1)'}));
-  }else{
-    $$('.word',name).forEach(word=>letters(word,word.textContent));
-    $$('.type-glyph',name).forEach((el,i)=>el.animate([
-      {transform:'translate3d('+facing*32+'%,105%,0) rotate('+facing*10+'deg)'},
-      {transform:'none'}
-    ],{duration:360,delay:11*i,easing:'cubic-bezier(.16,.78,.13,1)',fill:'backwards'}));
+  if(motion.matches || !isPlaying || fast || (destination!==null && destination!==id))return;
+  // The text remains readable throughout a swipe. A single move keeps the
+  // metadata, title and actions together, including on touch laptops.
+  if(compactMotion.matches || slowFrames===5){
+    arrivals.push(copy.animate([
+      {opacity:.78,translate:facing*9+'px 0'}, {opacity:1,translate:'0 0'}
+    ],{duration:220,easing:'cubic-bezier(.2,.75,.25,1)'}));
+    return;
   }
+  $$('.word',name).forEach(word=>letters(word,word.textContent));
+  $$('.type-glyph',name).forEach((el,i)=>arrivals.push(el.animate([
+    {transform:'translate3d('+facing*32+'%,105%,0) rotate('+facing*10+'deg)'},
+    {transform:'none'}
+  ],{duration:360,delay:11*i,easing:'cubic-bezier(.16,.78,.13,1)',fill:'backwards'})));
   projectParts.forEach((el,i)=>arrivals.push(el.animate([
     {opacity:.25,transform:'translateX('+facing*(10+4*i)+'px)'},{opacity:1,transform:'none'}
   ],{duration:300,easing:'cubic-bezier(.2,.75,.25,1)',delay:24*i,fill:'backwards'})));
@@ -530,6 +537,7 @@ function travelTo(top,complete,label){
       scroller.stop();
       scroller.start();
       warp.start(label,Math.sign(top-scrollY),()=>{
+        syncMotion=true;
         scroller.scrollTo(top,{immediate:true,onComplete:done});
       });
     }else{
@@ -563,6 +571,7 @@ $$('a[href^="#"]').forEach(link=>link.addEventListener('click',event=>{
   },{home:'Home',work:short(projects[origin]),stack:'Tech stack',about:'About me',contact:'Let’s talk'}[target.id]);
 }));
 addEventListener('popstate',()=>{
+  syncMotion=true;
   cancelNavigation();
   scroller?.stop();
   scroller?.start();
@@ -820,7 +829,7 @@ const revealObserver=new IntersectionObserver(entries=>{
     e.target.classList.add('revealed');
     revealObserver.unobserve(e.target);
   });
-},{rootMargin:'0px 0px -3% 0px'});
+},{rootMargin:'140px 0px'});
 $$('[data-reveal]').forEach(el=>revealObserver.observe(el));
 document.body.classList.add('watch');
 
@@ -831,6 +840,7 @@ const transfer=nameTransfer(hero);
 const develop=developPrint($('.negative'),photo);
 const seam=$('.seam');
 const stacked=matchMedia('(max-width:760px),(max-aspect-ratio:4/5)');
+const compactMotion=matchMedia('(max-width:1050px),(pointer:coarse)');
 const quote=$('.manifesto p'), textNodes=[];
 for(const node of [quote,$('em',quote)]){
   for(const part of [...node.childNodes]) {
@@ -850,7 +860,8 @@ const finish=$('.finish'), finalPen=finish.getContext('2d');
 const milestones=$$('details',timeline);
 let finishReached=false;
 let artWidth=0, artHeight=0;
-let cx=0, cy=0, sw=0, targetScale=1;
+let cx=0, cy=0, sw=0, lcdScale=1, cropX=1, cropY=1;
+let syncMotion=true, settledAt=null, scan=0;
 let height=0, viewport=0, step=0, previous=scrollY, lastDirection=0;
 let footerHeight=0, railHeight=0, total=1, stackTop=0, aboutTop=0, aboutBottom=0;
 const railOutput=$('output',rail), thumb=$('canvas',railOutput);
@@ -926,7 +937,7 @@ function requestTick(){
   schedulePaint();
 }
 function measure(){
-  const oldStep=step, oldHeight=height;
+  const oldStep=step, oldWidth=artWidth;
   height=hero.offsetHeight;
   viewport=game.offsetHeight;
   step=Math.max(0,(travel.offsetHeight-viewport)/max);
@@ -936,21 +947,27 @@ function measure(){
   sw=slot.offsetWidth;
   cx=slot.offsetParent.offsetLeft+slot.offsetLeft+sw/2;
   cy=slot.offsetParent.offsetTop+slot.offsetTop+slot.offsetHeight/2;
-  targetScale=Math.max(artWidth/(sw*.752),viewport/(sw*.545))*1.04;
+  // Start the panorama with the exact same centred crop as the LCD.
+  const sx=sw*.759*1.18/artWidth, sy=sw*.759*1.18*116/160/artHeight;
+  lcdScale=Math.max(sx,sy);
+  cropX=sx/lcdScale;
+  cropY=sy/lcdScale;
   railHeight=rail.offsetHeight;
   footerHeight=$('footer').offsetHeight;
   launch.style.setProperty('--pin-top',Math.min(0,viewport-height)+'px');
   const pixels=Math.max(300,Math.min(616,round(artWidth*270/artHeight)));
   if(canvas.width!==pixels)canvas.width=blend.width=pixels;
-  finish.width=Math.max(210,Math.min(780,round(innerWidth/2.5)));
-  seam.width=Math.max(160,Math.min(620,round(innerWidth/3.5)));
-  paintFinish(0);
+  const finishWidth=Math.max(210,Math.min(780,round(innerWidth/2.5)));
+  const seamWidth=Math.max(160,Math.min(620,round(innerWidth/3.5)));
+  if(finish.width!==finishWidth)finish.width=finishWidth;
+  if(seam.width!==seamWidth)seam.width=seamWidth;
   measureRail();
   if(!motion.matches)transfer.measure();
   painted=-100;
   shownProgress=-1;
   // Preserve the active project through rotation and motion-preference changes.
-  if(isPlaying && (oldStep!==step || oldHeight!==height)){
+  if(isPlaying && (oldStep!==step || oldWidth!==artWidth)){
+    syncMotion=true;
     const index=current(level-origin);
     place=index;
     const top=height+distanceTo(index);
@@ -999,43 +1016,47 @@ function paintFinish(p) {
   }
   if(p===1 || p<.78)finishReached=p===1;
 }
-// Keep the zoom and the interface on separate curves. The artwork follows
-// the LCD, while text stays proportional and eases in as the camera lands.
+// Set the console down once. From here only the flat artwork expands, with
+// a uniform scale and a widening crop. The controls never change size.
 function camera(p,dt,reduce){
-  const enter=smooth(clamp((p-.055)/.41)), fade=smooth(clamp(p/(stacked.matches?.14:.19)));
-  const zoom=smooth(clamp((p-.32)/.60));
-  const scale=1+.18*enter+(targetScale-1.18)*zoom**1.45;
+  const enter=smooth(clamp((p-.035)/.365)), fade=smooth(clamp(p/(stacked.matches?.16:.19)));
+  const expand=smooth(clamp((p-.41)/.47));
+  const rise=(viewport-artHeight)*.5;
+  const scale=1+.18*enter;
   const tx=(artWidth/2-cx)*enter;
-  const ty=(height-viewport/2-cy+.284*sw*scale)*enter;
+  const ty=(height-viewport/2-cy+.283*sw*scale)*enter-rise*expand;
   if(!reduce){
     const follow=1-Math.exp(-dt/65);
     mx+=(px-mx)*follow; my+=(py-my)*follow;
     if(Math.abs(mx-px)+Math.abs(my-py)>.01)requestTick();
   }else mx=my=0;
-  const tilt=1-enter, rot=artWidth<=760?9:12;
-  machine.style.transform=tilt?'rotateZ('+rot*tilt+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)':'none';
-  // Park the shell at its natural size under the opaque stage. Hiding it
-  // forces the browser to rasterize all its shadows at full zoom on return.
-  lift.style.transform=p && p<.92?'translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')':'';
-  transfer.draw(p,cx+tx,cy+ty-.284*sw*scale);
+  // Keep a fraction of a degree of tilt under the expanding scene. Changing
+  // to axis-aligned rasterization at the handoff can stall the first swipe.
+  const tilt=1-.975*enter, rot=artWidth<=760?9:12;
+  machine.style.transform=compactMotion.matches
+    ? 'rotate('+rot*tilt+'deg) skewY('+(-2.9*tilt*tilt)+'deg) scale('+(1-.025*tilt*tilt)+')'
+    : 'rotateZ('+rot*tilt+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)';
+  lift.style.transform=p?'translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')':'';
+  hero.style.visibility=p>=.78?'hidden':'';
+  transfer.draw(p,cx+tx,cy+ty-.283*sw*scale);
   intro.style.setProperty('--out',fade);
   intro.toggleAttribute('inert',fade===1);
   foot.toggleAttribute('inert',p>=.125);
   foot.style.opacity=note.style.opacity=1-clamp(p*8);
 
-  if(p>.46 && p<.92){
-    const sx=Math.min(1,.755*sw*scale/artWidth), sy=Math.min(1,.545*sw*scale/viewport);
-    const x=artWidth*(1-sx)/2, y=viewport*(1-sy)/2;
-    game.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+sx+','+sy+')';
-    game.style.borderRadius=p<.62?'3%':'';
-    art.style.transform='scaleY('+Math.min(viewport/artHeight,1/sy)+')';
-    const fit=Math.min(sx,sy);
-    cinema.style.transform='scale('+(fit/sx)+','+(fit/sy)+')';
+  const remaining=1-expand;
+  if(!reduce && p>.39 && remaining){
+    const zoom=1+(lcdScale-1)*remaining;
+    const shift=rise*remaining;
+    art.style.transform='translate3d(0,'+shift+'px,0) scale('+zoom+')';
+    const insetX=50*(1-cropX)*remaining, insetY=50*(1-cropY)*remaining;
+    art.style.clipPath='inset('+insetY+'% '+insetX+'% round '+remaining*2+'%)';
   }else{
-    game.style.transform=game.style.borderRadius=art.style.transform=cinema.style.transform='';
+    art.style.transform=art.style.clipPath='';
   }
-  game.style.opacity=reduce?1:smooth(clamp((p-.47)/.11));
-  const reveal=reduce?1:smooth(clamp((p-.66)/.24));
+  game.style.opacity=reduce?1:smooth(clamp((p-.39)/.07));
+  shade.style.opacity=reduce?1:smooth(clamp((p-.46)/.29));
+  const reveal=reduce?1:smooth(clamp((p-.68)/.25));
   cinema.style.opacity=reveal;
   gameTop.style.translate='0 '+(reveal-1)*20+'px';
   copy.style.translate=(reveal-1)*22+'px 0';
@@ -1057,6 +1078,50 @@ function updateRail(y,vh,atContact){
   if(scrubber.getAttribute('aria-valuetext')!==description)scrubber.setAttribute('aria-valuetext',description);
 }
 
+// Integrate between native scroll events, even when Safari batches them.
+// Bound both the velocity and the final error, so the last frame is exact.
+function follow(value,target,dt,time,limit){
+  const gap=target-value;
+  if(Math.abs(gap)<.0005)return target;
+  return value+Math.sign(gap)*Math.min(limit,Math.abs(gap)*(1-Math.exp(-dt/time)));
+}
+function moveThroughLevels(t,dt,y,instant){
+  const raw=clamp((y-height)/(step*max))*max;
+  const center=Math.min(max-1,raw<1.45?raw/1.45:raw-.45);
+  const before=place;
+  const resting=round(center);
+  let goal=center;
+  if(instant || !stageLive){
+    settledAt=stageLive?center:null;
+    place=resting;
+  }else{
+    // At rest, centre the artwork without changing native scroll position.
+    // Resume from that centre and interpolate to the next stop on either side.
+    if(t-lastScroll>110 && !scrubbing)settledAt=center;
+    if(settledAt!==null){
+      const anchor=round(settledAt), dir=Math.sign(center-settledAt);
+      const end=anchor+dir;
+      if(!dir)goal=anchor;
+      else if((center-end)*dir>=0)settledAt=null;
+      else goal=anchor+(center-settledAt)/Math.abs(end-settledAt);
+    }
+    const gap=Math.abs(goal-place);
+    const limit=Math.min(.18+clamp(gap-1)*.15,dt/Math.max(85,235/(1+2*gap)));
+    place=follow(place,goal,dt,settledAt===center?66:44,limit);
+    if(place!==goal || goal!==resting)requestTick();
+  }
+  const movement=place-before;
+  if(movement && stageLive){
+    if(Math.abs(movement)>.001)facing=Math.sign(movement);
+    movingUntil=t+120;
+  }
+  miles=place+phase;
+  // A small dead band prevents label churn when reversing across a seam.
+  if(showing<0 || instant || Math.abs(current(level-origin)-place)>.54){
+    changeProject(current(origin+round(place)),instant || Math.abs(movement)*300>dt);
+  }
+}
+
 function frame(t,dt){
   const reduce=motion.matches, vh=innerHeight;
   // Media styles can take effect a frame before the change event is delivered.
@@ -1070,24 +1135,25 @@ function frame(t,dt){
   // No live layout reads from the lower page while the console is pinned.
   const nearAbout=y+vh>=aboutTop;
   const qr=nearAbout && quote.getBoundingClientRect();
-  const pic=nearAbout && card.getBoundingClientRect();
+  const pic=nearAbout && scan<1 && card.getBoundingClientRect();
   const lines=nearAbout && timeline.getBoundingClientRect();
   const inHistory=nearAbout && lines.top<vh && lines.bottom>0;
   const markerTops=inHistory?milestones.map(el=>el.getBoundingClientRect().top):[];
   const end=nearAbout && finish.getBoundingClientRect();
   const target=reduce?0:clamp((y-height+viewport)/viewport);
-  // Keep a fast native flick from skipping the entire camera move in a few
-  // frames. Ordinary pans, Lenis travel, restored positions and jumps stay exact.
-  if(!layout && scroller?.isScrolling==='native' && y<height+viewport*1.5 && Math.abs(target-phase)>dt/320){
-    phase+=Math.sign(target-phase)*dt/320;
-    requestTick();
-  }else phase=target;
+  const instant=syncMotion || reduce || !shutter.hidden || y>=stackTop-viewport;
+  syncMotion=false;
+  const smoothTravel=scroller?.isScrolling==='smooth';
+  const limit=dt/315;
+  phase=instant || (smoothTravel && Math.abs(target-phase)<=limit)
+    ? target : follow(phase,target,dt,48,limit);
+  if(phase!==target)requestTick();
   if(y>8 && document.documentElement.classList.contains('booting'))document.documentElement.classList.remove('booting');
   isPlaying=reduce?inStaticWorld(y)
     :phase>.76 && y<height+step*max+viewport*.28;
   stageLive=reduce?y+vh>height && y<height+viewport:
     phase>=.22 && y<height+step*max+viewport;
-  lcdLive=reduce?y<height:phase<.58;
+  lcdLive=reduce?y<height:phase<.46;
   game.toggleAttribute('inert',!reduce && !isPlaying);
   hero.toggleAttribute('inert',!reduce && phase>.76);
   if(pendingFocus && scroller?.isScrolling!=='smooth' && (pendingFocus===game?isPlaying:y<height*.25)){
@@ -1109,27 +1175,11 @@ function frame(t,dt){
 
   if(lcdLive || shownProgress!==phase)camera(phase,dt,reduce);
   if(!reduce){
-    const raw=clamp((y-height)/Math.max(1,step*max))*max;
-    const center=Math.min(max-1,raw<1.45?raw/1.45:raw-.45);
-    // Track the user's gesture immediately, settle on one illustration at rest.
     if(delta){
       if(isPlaying)facing=direction;
       movingUntil=t+155;lastScroll=t;
     }
-    miles=raw+phase;
-    const resting=round(center);
-    // Ease in and out of a pause without jumping back to a stale scroll position.
-    const settle=smooth(clamp((t-lastScroll-90)/250));
-    const goal=center+(resting-center)*settle;
-    if(Math.abs(place-goal)>1 || !stageLive || scrubbing)place=goal;
-    else {
-      const follow=(goal-place)*(1-Math.exp(-dt/42));
-      const limit=dt/385;
-      place+=Math.max(-limit,Math.min(limit,follow));
-    }
-    if(Math.abs(place-resting)<.0005)place=resting;
-    else if(stageLive)requestTick();
-    changeProject(current(origin+round(place)));
+    moveThroughLevels(t,dt,y,instant);
   }else changeProject(current(origin+round(place)));
 
   routeProgress.style.transform='scaleX('+place/(max-1)+')';
@@ -1137,12 +1187,15 @@ function frame(t,dt){
 
   const exit=clamp(1-(stackTop-y)/viewport);
   if(!reduce && exit>0 && exit<1)drawSeam(seam,exit,levels[current(origin-1)]);
-  art.style.translate=reduce || !exit?'':'0 '+smooth(exit)*32+'svh';
+  // On portrait layouts the artwork ends directly above the project text.
+  art.style.translate=reduce || !exit || artHeight<viewport?'':'0 '+smooth(exit)*32+'svh';
   if(!nearAbout)return;
-  if(pic.top<vh&&pic.bottom>0){
-    const scan=reduce?1:smooth(clamp((vh*.95-pic.top)/Math.min(pic.height*.85,vh*.56)));
+  if(pic && pic.top<vh){
+    // Develop once, independently of toolbar changes and scroll reversals.
+    scan=reduce || pic.bottom<=0?1:clamp(scan+dt/540);
+    if(scan<1)requestTick();
     develop(scan);
-    card.style.rotate=(reduce?-5:-10+scan*5)+'deg';
+    card.style.rotate=(-10+smooth(scan)*5)+'deg';
   }
   if(inHistory){
     const cursor=vh*.59;
@@ -1180,6 +1233,7 @@ if(matchMedia('(hover:hover) and (pointer:fine)').matches) {
   hero.addEventListener('pointerleave',()=>{px=py=look=0;requestTick()});
 }
 addEventListener('scroll',requestTick,{passive:true});
+addEventListener('pageshow',()=>{syncMotion=true;requestTick()});
 
 function resize(){syncLayout=true;requestTick()}
 addEventListener('resize',()=>{
@@ -1200,6 +1254,8 @@ new ResizeObserver(()=>{
 motion.addEventListener('change',configureScroll);
 $('.replay').addEventListener('click',()=>{
   cancelNavigation();
+  syncMotion=true;
+  scan=0;
   if(scroller)scroller.scrollTo(0,{immediate:true});
   else window.scrollTo({top:0,behavior:'instant'});
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);

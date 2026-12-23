@@ -25,7 +25,9 @@ export function nameTransfer(hero) {
     baseline.style.display = 'inline-block';
     line.append(baseline);
   }
-  let particles = [], size, vertical, width, height, last = -1;
+  const colours = [ink, orange, '#fff2bd'];
+  const batches = colours.map(() => []);
+  let particles = [], size, vertical, width, height, last = -1, layout;
 
   function measure() {
     const rect = title.getBoundingClientRect();
@@ -33,6 +35,12 @@ export function nameTransfer(hero) {
     const left = rect.left - area.left, top = rect.top - area.top;
     const style = getComputedStyle(title);
     vertical = matchMedia('(max-width:760px),(max-aspect-ratio:4/5)').matches;
+    // A viewport resize can leave both the glyphs and the stable hero
+    // untouched. Avoid a canvas readback and texture allocation in that case.
+    const key = [left, top, rect.width, rect.height, area.width, area.height,
+      style.fontSize, document.fonts.status, vertical].join('/');
+    if (key === layout) return;
+    layout = key;
     size = Math.max(vertical ? 5 : 4, round(parseFloat(style.fontSize) / 17));
     const mask = surface(Math.ceil(rect.width / size), Math.ceil(rect.height / size));
     const pen = mask.getContext('2d');
@@ -61,7 +69,7 @@ export function nameTransfer(hero) {
     }
     width = area.width;
     height = area.height;
-    const scale = Math.min(1, 1280 / width, 960 / height);
+    const scale = Math.min(vertical ? .75 : 1, 1280 / width, 960 / height);
     canvas.width = round(width * scale);
     canvas.height = round(height * scale);
     c.scale(scale, scale);
@@ -80,7 +88,7 @@ export function nameTransfer(hero) {
     if (canvas.hidden) return;
     c.clearRect(0, 0, width, height);
     const across = Math.min(width, height * 1.65);
-    let colour;
+    for (const batch of batches) batch.length = 0;
     for (const p of particles) {
       const u = (progress - p.start) * p.rate;
       if (u < 0 || u >= 1) continue;
@@ -89,9 +97,14 @@ export function nameTransfer(hero) {
       const x = p.x + (targetX - p.x) * travel + across * (vertical ? spread : arc * p.bend);
       const y = p.y + (targetY - p.y) * travel + height * (vertical ? arc * p.bend : spread);
       const side = Math.max(1, round(size * (1 - u * p.shrink)));
-      const next = u < p.colourAt ? ink : u < .81 ? orange : '#fff2bd';
-      if (next !== colour) c.fillStyle = colour = next;
-      c.fillRect(round(x), round(y), side, side);
+      batches[u < p.colourAt ? 0 : u < .81 ? 1 : 2].push(round(x), round(y), side);
+    }
+    for (let i = 0; i < batches.length; i++) {
+      const batch = batches[i];
+      c.fillStyle = colours[i];
+      for (let j = 0; j < batch.length; j += 3) {
+        c.fillRect(batch[j], batch[j + 1], batch[j + 2], batch[j + 2]);
+      }
     }
   }
   return { measure, draw };

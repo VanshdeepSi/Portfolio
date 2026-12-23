@@ -14,11 +14,12 @@
 <link rel="preload" href="/fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/dm.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/pocket.png" as="image">
+<link rel="preload" href="/assets/console-orange.webp" as="image" media="(max-width:1050px), (pointer:coarse)">
 <link rel="stylesheet" href="/src/arcade/arcade.css">
 <script>
-  // Skip the power-on sequence for deep links, back navigation and reduced motion.
+  // Restoring a scroll position on reload or history travel must skip the intro.
   if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-      performance.getEntriesByType('navigation')[0]?.type !== 'back_forward') {
+      performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
     document.documentElement.classList.add('booting');
     setTimeout(() => document.documentElement.classList.remove('booting'), 2200);
   }
@@ -65,7 +66,7 @@
 </header>
 
 <main>
-<div id="home" class="launch">
+<div id="home" class="launch" style="--level-count:__LEVEL_COUNT__">
 <div class="pin">
 <section class="hero dotfield" aria-label="Introduction" tabindex="-1">
   <canvas class="transfer" aria-hidden="true"></canvas>
@@ -138,6 +139,7 @@
 
 
 <section class="world" aria-label="Project side-scroller" tabindex="-1" inert>
+  <div class="shade" aria-hidden="true"></div>
   <div class="panorama" aria-hidden="true"><canvas id="stage" width="480" height="270"></canvas></div>
   <div class="cinema">
     <div class="game-top between">

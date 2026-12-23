@@ -1,6 +1,6 @@
 import { PORTFOLIO_DATA } from '../data/portfolio';
 import SceneWorker from './scene-worker.js?worker';
-import { sceneByProject, palettes, anchor, surface, brushes, buildLandscape } from './scenes.js';
+import { sceneByProject, palettes, anchor, vergeTop, surface, brushes, buildLandscape } from './scenes.js';
 
 const sceneIds=PORTFOLIO_DATA.projects.map(project=>sceneByProject[project.id]);
 const levels=sceneIds.map(id=>palettes[id]);
@@ -57,13 +57,27 @@ function player(c,x,y,phase,facing,jump,scale=1) {
   c.restore();
 }
 
-function weather(c,id,x,t,w) {
-  const {r,line,glow,ellipse}=brushes(c), glowColor=palettes[id][6];
-  if(id===2||id===4){
+// Rain moves as a single tiling field. Reuse the same drops for both storms.
+let rain;
+function drawRain(c,w,t){
+  if(rain?.width!==w){
+    rain=surface(w,233);
+    const {line}=brushes(rain.getContext('2d'));
     for(let i=0;i<115;i++){
-      const xx=(i*79-t*.014)%w, yy=(i*11+t*.09)%233;
-      line((xx+w)%w,yy,(xx+w)%w-2,yy+6,'#b2ecff66');
+      const x=i*79%w, y=i*11%233;
+      line(x,y,x-2,y+6,'#b2ecff66');
     }
+  }
+  const x=round(t*.014)%w, y=round(t*.09)%233;
+  for(const left of [-x,w-x]){
+    c.drawImage(rain,left,y-233);
+    c.drawImage(rain,left,y);
+  }
+}
+function weather(c,id,x,t,w) {
+  const {r,glow}=brushes(c), glowColor=palettes[id][6];
+  if(id===2||id===4){
+    drawRain(c,w,t);
     if(id===4){
       const k=(t*.025)%67;
       for(let a=0;a<PI*2;a+=.025)r(x+4+k*cos(a),63+k*sin(a),1,1,'#91ffbf60');
@@ -115,13 +129,13 @@ function renderScene(c,w,index,drift,t,still=false){
   const planes=worlds[id] ??= buildLandscape(id);
   const dx=round(w*.71), wind=still?0:sin(t*.00028)*12;
   // Static planes are wider than the camera to allow generous parallax at the edges.
-  const draw=(el,x)=>c.drawImage(el,round(x)-anchor,0);
+  const draw=(el,x,y=0)=>c.drawImage(el,round(x)-anchor,y);
   c.save();
   draw(planes.heavens,w*.55+drift*.045);
   draw(planes.clouds,w*.55+drift*.13+wind);
   draw(planes.backdrop,w*.51+drift*.26);
   draw(planes.hero,dx+drift*.86);
-  draw(planes.verge,w*.5+drift*.5);
+  draw(planes.verge,w*.5+drift*.5,vergeTop);
   c.restore();
   if(!still) weather(c,id,dx+drift*.86,t,w);
 }

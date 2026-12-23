@@ -30,6 +30,8 @@ const palettes=[
   ['#140d37','#994790','#ff9da5','#6254a2','#362861','#171330','#ff98cd']
 ];
 const anchor=440;
+// The highest branch is 79 pixels above the ground line.
+export const vergeTop=150;
 const round=Math.round, {sin,cos,PI}=Math;
 function seeded(seed) {
   let n=seed;
@@ -78,9 +80,11 @@ function brushes(c){
 }
 export function buildLandscape(id) {
   const [sky,haze,rim,hills,mid,ink,accent]=palettes[id],rand=seeded(id+293);
-  const plane=paint=>{
-    const el=surface(2*anchor,270), c=el.getContext('2d');
-    c.translate(anchor,0);
+  // Omit the transparent rows from both the worker transfers and the
+  // resident textures. Keep the original drawing coordinates in each plane.
+  const plane=(paint, bottom=270, top=0)=>{
+    const el=surface(2*anchor,bottom-top), c=el.getContext('2d');
+    c.translate(anchor,-top);
     paint(brushes(c),c);
     return el;
   };
@@ -129,7 +133,7 @@ export function buildLandscape(id) {
       r(x-width*.42,y,width*1.5,2,bright);r(x-width*.45,y+2,width,2,shadow);
       r(x,y+5,width*.72,1,bright);
     }
-  });
+  },154);
   const backdrop=plane(({r,poly,line,ellipse,glow})=>{
     // Two ridges followed by a skyline whose density follows the project setting.
     for(let row=0;row<2;row++){
@@ -166,7 +170,7 @@ export function buildLandscape(id) {
         r(rand(880)-440,y,rand(18),1,rand()>.4?haze+'8a':ink+'8c');
       }
     }
-  });
+  },234);
   const hero=plane((b,c)=>paintLandmark(id,b,c,rand,palettes[id]));
   const verge=plane(({r,line,poly,ellipse})=>{
     if([0,4,7,9].includes(id)) {
@@ -192,7 +196,7 @@ export function buildLandscape(id) {
       r(x,232-y,rand(10),y,rand()>.5?ink:mid);
       if(j%5===0)r(x,231-y,rand(3),1,rim);
     }
-  });
+  },234,vergeTop);
   return {heavens,clouds,backdrop,hero,verge};
 }
 
