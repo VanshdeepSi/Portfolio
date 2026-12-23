@@ -24,5 +24,6 @@ npm run preview
 - The timeline groups milestones by their starting year and keeps their order within each year. Add a project ID and contribution to a milestone’s `work` list to link its case study.
 - Edit the console markup in `index.html` and its styles in `src/arcade/arcade.css`.
 - The controls and animation loop live in `src/arcade/main.js`. In `src/arcade/scenes.js`, `sceneByProject` links each project ID to its illustration and palette.
+- `src/arcade/stage.js` animates the player and scenery. It caches the artwork prepared by `scene-worker.js` using OffscreenCanvas. Browsers without worker canvas support prepare scenes during idle time.
 - The name particles, navigation shutters, portrait reveal and transition into the tech stack live in `src/arcade/motion.js`. They share the page's animation loop.
 - Local fonts and their licenses live under `public/fonts/`.

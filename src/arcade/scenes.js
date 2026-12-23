@@ -1,5 +1,3 @@
-import { PORTFOLIO_DATA } from '../data/portfolio';
-
 // Scene numbers select the landmark, weather and random seed, independent of rank.
 const sceneByProject={
   'thapar-elc': 0,
@@ -14,7 +12,6 @@ const sceneByProject={
   airfall: 9,
   meniq: 10
 };
-const sceneIds=PORTFOLIO_DATA.projects.map(project=>sceneByProject[project.id]);
 
 // Each level is painted once into separate depth planes. A scene moves through
 // the LCD, the project stage and the level map with the same camera coordinates.
@@ -32,14 +29,14 @@ const palettes=[
   ['#062344','#209da3','#a7ffd7','#307985','#165261','#081e32','#70f9cc'],
   ['#140d37','#994790','#ff9da5','#6254a2','#362861','#171330','#ff98cd']
 ];
-const levels=sceneIds.map(id=>palettes[id]);
-const ground=232, anchor=440;
+const anchor=440;
 const round=Math.round, {sin,cos,PI}=Math;
 function seeded(seed) {
   let n=seed;
   return (max=1)=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296*max};
 }
 function surface(w,h){
+  if(typeof document==='undefined')return new OffscreenCanvas(w,h);
   const el=document.createElement('canvas');el.width=w;el.height=h;return el;
 }
 function brushes(c){
@@ -79,9 +76,7 @@ function brushes(c){
   }
   return {r,line,ellipse,poly,glow,textAt};
 }
-const worlds=[];
-function landscape(id) {
-  if(worlds[id]) return worlds[id];
+export function buildLandscape(id) {
   const [sky,haze,rim,hills,mid,ink,accent]=palettes[id],rand=seeded(id+293);
   const plane=paint=>{
     const el=surface(2*anchor,270), c=el.getContext('2d');
@@ -198,7 +193,7 @@ function landscape(id) {
       if(j%5===0)r(x,231-y,rand(3),1,rim);
     }
   });
-  return worlds[id]={heavens,clouds,backdrop,hero,verge};
+  return {heavens,clouds,backdrop,hero,verge};
 }
 
 
@@ -521,174 +516,4 @@ function paintLandmark(id,{r,line,ellipse,poly,glow,textAt},c,random,palette) {
   }
 }
 
-
-// Character animation is tied to distance travelled, not the duration of the scroll.
-const runnerFrames=[
-  // A small side profile with a red turban and a school blazer.
-  '       kkkkkk     ',
-  '     kkrrrorikk   ',
-  '    krrooorrroik  ',
-  '   krrroorrrroork ',
-  '   krroorribbbrik ',
-  '   kiiorribppppk  ',
-  '   kiirrbppsbbpk  ',
-  '    kibpppppbppk  ',
-  '    kbbpspppkspkk ',
-  '     kbbppppppspk ',
-  '      kbbsppbbbk  ',
-  '      kbbbbbsppk  ',
-  '       kbkbbbbk   ',
-  '     kknnwwskk    ',
-  '    knlnnnwkwk    ',
-  '    knnnnnlknnk   ',
-  '    knllnnnknnk   ',
-  '    knnnlnnknnk   ',
-  '    klnnnlnknnk   ',
-  '    knnnnnnknnk   ',
-  '    kkkknnnnkkk   '
-];
-const dyes={k:'#0f0b1e',r:'#e51438',i:'#920d32',o:'#ff5052',p:'#ffb670',s:'#da714c',b:'#2a1527',n:'#292c47',l:'#495077',w:'#fff4e1'};
-const playerImage=surface(18,21);
-const pen=playerImage.getContext('2d');
-runnerFrames.forEach((row,y)=>[...row].forEach((colour,x)=>{
-  if(dyes[colour]){pen.fillStyle=dyes[colour];pen.fillRect(x,y,1,1)}
-}));
-function player(c,x,y,phase,facing,jump,scale=1) {
-  const {r,line,ellipse}=brushes(c), step=phase===null?0:sin(phase);
-  const stride=jump>0?.8:step, bounce=Math.floor(Math.abs(stride)*2);
-  c.save();c.translate(round(x),round(y));c.scale(facing*scale,scale);
-  ellipse(0,0,13,2,'#00000070');
-  c.translate(-9,-28-bounce-round(jump));
-  for(const dir of [-1,1]){
-    const end=round(8+stride*dir*8+dir*3), foot=25-round(Math.abs(stride)*2)+(stride*dir<0?-2:0);
-    line(7,18,end,foot,dyes.k,5);line(8,18,end+1,foot,dir>0?dyes.l:dyes.n,3);
-    r(end,foot+1,7,3,dyes.k);r(end+1,foot+3,6,1,dyes.w);
-  }
-  if(jump>0){line(13,15,19,10,dyes.k,4);r(20,9,3,3,dyes.p)}
-  c.drawImage(playerImage,0,0);
-  const elbow=round(5-5*stride);
-  line(5,14,elbow,18,dyes.k,4);line(6,14,elbow+1,17,dyes.l,2);
-  r(elbow+2,18,4,3,dyes.k);r(elbow+2,18,3,2,dyes.p);
-  c.restore();
-}
-
-function weather(c,id,x,t,w) {
-  const {r,line,glow,ellipse}=brushes(c), glowColor=palettes[id][6];
-  if(id===2||id===4){
-    for(let i=0;i<115;i++){
-      const xx=(i*79-t*.014)%w, yy=(i*11+t*.09)%233;
-      line((xx+w)%w,yy,(xx+w)%w-2,yy+6,'#b2ecff66');
-    }
-    if(id===4){
-      const k=(t*.025)%67;
-      for(let a=0;a<PI*2;a+=.025)r(x+4+k*cos(a),63+k*sin(a),1,1,'#91ffbf60');
-    }
-  } else if(id===3) {
-    for(let j=0;j<4;j++){
-      const u=(t*.00057+j*.27)%1;
-      c.globalAlpha=1-u;
-      for(let i=0;i<24;i++){
-        const a=i*PI/12,rad=u*47;
-        r(x-123+j*76+cos(a)*rad,32+j%2*44+sin(a)*rad+u*u*12,2,2,j%2?'#ffb145':'#adffed');
-      }
-    }
-    c.globalAlpha=1;
-  } else if(id===0){
-    for(const s of [-1,1]){
-      const j=Math.floor(t/460)%5, a=52+j*8;
-      const px=x+s*(35+((t%460)/460)*(a-33));
-      glow(px,55+j*10,7,'#fff9a5bb');r(px-1,54+j*10,3,3,'#fffffe');
-    }
-  } else if(id===5||id===7){
-    for(let i=0;i<62;i++){
-      const age=(t*.001+i*.053)%1;
-      r(x+(i*13%137)-62+age*17,195-age*105,1,id===5?3:1,age<.74?glowColor:'#ffffff88');
-    }
-  } else if(id===6){
-    const s=(t*.022)%66;
-    for(let a=0;a<PI*2;a+=.02)r(x+cos(a)*s,192+sin(a)*s*.18,1,1,'#ffcdedbb');
-  } else if(id===9){
-    for(let i=0;i<17;i++){
-      const h=1+round((1+sin(t*.005-i*.63))*8*(.6+.4*cos(i*2+t*.003)));
-      for(const dir of [-1,1])r(x+dir*(52+i*5)-1,99-h,3,2*h+1,i%3?'#92ffd2':'#dcfff6');
-    }
-  } else if(id===10){
-    for(let i=0;i<16;i++){
-      const h=3+round((1+sin(t*.004+i*.71))*6*(1+.6*cos(i*3+t*.002)));
-      r(x+13+i*5,103-h,3,2*h,i<7?'#8ceaff':'#ff83da');
-    }
-    const a=t*.0018;
-    r(x-52+cos(a)*12,113+sin(a)*12,3,3,'#fff6bb');
-  } else {
-    for(let i=0;i<19;i++)r((w*2-((t*.18+i*53)%w))%w,180+i*13%40,10+i*7%21,1,'#ffd39c60');
-  }
-}
-function renderScene(c,w,index,drift,t,still=false){
-  const id=sceneIds[index];
-  const planes=landscape(id);
-  const dx=round(w*.71), wind=still?0:sin(t*.00028)*12;
-  // Static planes are wider than the camera to allow generous parallax at the edges.
-  const draw=(el,x)=>c.drawImage(el,round(x)-anchor,0);
-  c.save();
-  draw(planes.heavens,w*.55+drift*.045);
-  draw(planes.clouds,w*.55+drift*.13+wind);
-  draw(planes.backdrop,w*.51+drift*.26);
-  draw(planes.hero,dx+drift*.86);
-  draw(planes.verge,w*.5+drift*.5);
-  c.restore();
-  if(!still) weather(c,id,dx+drift*.86,t,w);
-}
-function floorTrack(c,w,id,miles) {
-  const {r}=brushes(c);
-  const [,,,rock,shadow,base,accent]=levels[id];
-  r(0,ground,w,38,base);r(0,ground,w,2,accent);r(0,ground+2,w,4,shadow);
-  for(let x=-round(miles*245)%26;x<w;x+=26){
-    r(x,ground,2,6,base);r(x+5,ground+3,11,1,rock);
-    r(x,ground+7,19,1,shadow);r(x+9,ground+9,2,1,rock);
-  }
-}
-
-// The two cameras meet along a pixel-stepped front. Copy complete scan strips
-// so the silhouettes stay opaque even at the midpoint of a slow crossing.
-export function crossWorlds(c, incoming, mix, from, to) {
-  const w=incoming.width, edge=w*(1.18-1.36*mix);
-  const {r}=brushes(c);
-  const flare=sin(PI*mix), light=levels[to][6], trail=levels[from][6];
-  for(let y=0; y<270; y+=3){
-    const row=y/3, jitter=sin(row*76.1)*.5+cos(row*23.4)*.5;
-    const bend=(y-135)*.19+sin(y*.055+mix*7)*6;
-    const x=round(edge+flare*(bend+jitter*13));
-    if(x>w+32)continue;
-    const left=Math.max(0,x);
-    if(left<w)c.drawImage(incoming,left,y,w-left,3,left,y,w-left,3);
-    if(x< -36)continue;
-    const length=round((jitter+1)*13*flare);
-    r(x-length,y,length,3,trail+'77');
-    r(x-3,y,4,3,trail);
-    r(x+1,y,5,3,light);
-    r(x-1,y,3,3,'#fffad9');
-    r(x+6,y,length,3,light+'55');
-    if(row%3===0)r(x+length+9,y,3,3,light);
-    if(row%4===0)r(x-length-11,y,6,1,'#fff6cd');
-  }
-}
-
-// Prime the illustration cache in small idle slots, outside the scroll handler.
-export function warmScenes(count) {
-  let index = 0;
-  const idle = window.requestIdleCallback
-    ? callback => window.requestIdleCallback(callback, {timeout: 1000})
-    : callback => setTimeout(callback, 100);
-  function warm() {
-    if (document.hidden) {
-      document.addEventListener('visibilitychange', () => idle(warm), {once: true});
-      return;
-    }
-    while (index < count && worlds[sceneIds[index]]) index++;
-    if (index < count) landscape(sceneIds[index++]);
-    if (index < count) idle(warm);
-  }
-  idle(warm);
-}
-
-export { levels, ground, surface, brushes, player, renderScene, floorTrack };
+export { sceneByProject, palettes, anchor, surface, brushes };

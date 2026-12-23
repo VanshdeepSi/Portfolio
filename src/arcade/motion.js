@@ -1,4 +1,4 @@
-import { brushes, player, surface } from './scenes.js';
+import { brushes, player, surface } from './stage.js';
 
 export const clamp = n => Math.max(0, Math.min(1, n));
 export const smooth = n => n * n * (3 - 2 * n);
@@ -32,8 +32,8 @@ export function nameTransfer(hero) {
     const area = hero.getBoundingClientRect();
     const left = rect.left - area.left, top = rect.top - area.top;
     const style = getComputedStyle(title);
-    size = Math.max(4, round(parseFloat(style.fontSize) / 19));
     vertical = matchMedia('(max-width:760px),(max-aspect-ratio:4/5)').matches;
+    size = Math.max(vertical ? 5 : 4, round(parseFloat(style.fontSize) / 17));
     const mask = surface(Math.ceil(rect.width / size), Math.ceil(rect.height / size));
     const pen = mask.getContext('2d');
     pen.scale(1 / size, 1 / size);
@@ -52,14 +52,16 @@ export function nameTransfer(hero) {
         const seed = noise(x, y), spread = noise(y + 81, x) - .5;
         particles.push({
           x: left + x * size, y: top + y * size,
-          start: 1 - (vertical ? y * size / rect.height : x * size / rect.width),
-          seed, spread, bend: noise(x + 13, y) - .5,
+          start: .45 * (1 - (vertical ? y * size / rect.height : x * size / rect.width)),
+          rate: 1 / (.32 + seed * .23), shrink: .4 + seed * .6,
+          turn: seed < .5 ? 0 : PI, colourAt: .18 + seed * .48,
+          spread: spread * .22, bend: (noise(x + 13, y) - .5) * .12,
         });
       }
     }
     width = area.width;
     height = area.height;
-    const scale = Math.min(1, 1920 / width, 1250 / height);
+    const scale = Math.min(1, 1280 / width, 960 / height);
     canvas.width = round(width * scale);
     canvas.height = round(height * scale);
     c.scale(scale, scale);
@@ -78,16 +80,17 @@ export function nameTransfer(hero) {
     if (canvas.hidden) return;
     c.clearRect(0, 0, width, height);
     const across = Math.min(width, height * 1.65);
+    let colour;
     for (const p of particles) {
-      if (p.start > cut) continue;
-      const flight = (progress - p.start * .45) / (.32 + p.seed * .23);
-      if (flight >= 1) continue;
-      const u = clamp(flight), travel = u * u, arc = sin(PI * u);
-      const spread = arc * (.22 * p.spread + .11 * sin(6 * u + (p.seed < .5 ? 0 : PI)));
-      const x = p.x + (targetX - p.x) * travel + across * (vertical ? spread : arc * p.bend * .12);
-      const y = p.y + (targetY - p.y) * travel + height * (vertical ? arc * p.bend * .12 : spread);
-      const side = Math.max(1, round(size * (1 - u * (.4 + p.seed * .6))));
-      c.fillStyle = u < .18 + p.seed * .48 ? ink : u < .81 ? orange : '#fff2bd';
+      const u = (progress - p.start) * p.rate;
+      if (u < 0 || u >= 1) continue;
+      const travel = u * u, arc = sin(PI * u);
+      const spread = arc * (p.spread + .11 * sin(6 * u + p.turn));
+      const x = p.x + (targetX - p.x) * travel + across * (vertical ? spread : arc * p.bend);
+      const y = p.y + (targetY - p.y) * travel + height * (vertical ? arc * p.bend : spread);
+      const side = Math.max(1, round(size * (1 - u * p.shrink)));
+      const next = u < p.colourAt ? ink : u < .81 ? orange : '#fff2bd';
+      if (next !== colour) c.fillStyle = colour = next;
       c.fillRect(round(x), round(y), side, side);
     }
   }

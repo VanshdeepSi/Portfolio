@@ -1,5 +1,5 @@
 import Lenis from 'lenis';
-import { levels, ground, surface, brushes, player, renderScene, floorTrack, warmScenes, crossWorlds } from './scenes.js';
+import { levels, ground, surface, brushes, player, renderScene, floorTrack, warmScenes, crossWorlds } from './stage.js';
 import { clamp, smooth, nameTransfer, fastTravel, developPrint, drawSeam } from './motion.js';
 import { PORTFOLIO_DATA as portfolio } from '../data/portfolio';
 
@@ -13,25 +13,7 @@ const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const {projects, profile, journey, skillsAndLibraries: skills} = portfolio;
 const lcd = $('#lcd'), ctx = lcd.getContext('2d', {alpha:false});
-ctx.imageSmoothingEnabled = false;
-function box(x,y,w,h,colour) {
-  ctx.fillStyle = colour;
-  ctx.fillRect(Math.round(x), Math.round(y), w, h);
-}
-// Scanline fill keeps the silhouette hard even when the glass is magnified.
-function poly(colour, ...points) {
-  const ys = points.filter((_,i)=>i%2);
-  for (let y=Math.min(...ys); y<Math.max(...ys); y++) {
-    const cuts=[];
-    for (let i=0, j=points.length-2; i<points.length; j=i, i+=2) {
-      const a=points[i+1], b=points[j+1];
-      if ((a<=y && b>y) || (b<=y && a>y))
-        cuts.push(Math.round(points[i]+(y-a)*(points[j]-points[i])/(b-a)));
-    }
-    cuts.sort((a,b)=>a-b);
-    for (let i=0;i<cuts.length;i+=2) box(cuts[i],y,cuts[i+1]-cuts[i],1,colour);
-  }
-}
+const {r:box,poly}=brushes(ctx);
 let skin=0;
 const night='#161327';
 function cloud(x,y,k) {
@@ -62,6 +44,14 @@ function terrain(t) {
     const l=Math.sin(t*.004+x)>0?3:1;
     box(x,y-(l-1)/2,1,l,'#fff');box(x-(l-1)/2,y,l,1,'#fff');
   }
+  ctx.drawImage(hills,0,0);
+  if(skin===1) box(0,48,160,38,'#090e4d58');
+  ctx.drawImage(grass,0,0);
+}
+// Rasterize the static parts once. Only the sky, portrait and cursor move.
+const hills=surface(160,116), grass=surface(160,116), display=surface(160,116);
+{
+  const {poly}=brushes(hills.getContext('2d'));
   poly('#797cc4',0,57,13,49,31,65,47,51,71,72,85,60,110,55,117,60,139,41,160,57,160,86,0,86);
   poly('#ffe7cb',125,54,139,41,151,50,141,47,138,51,136,49);
   poly('#47549f',0,68,18,60,44,72,71,63,98,70,121,62,139,63,160,51,160,90,0,90);
@@ -73,7 +63,7 @@ function terrain(t) {
       poly('#125360',x,y+j*5,x-size,y+9+j*5,x+size,y+9+j*5);
     }
   }
-  if(skin===1) box(0,48,160,43,'#090e4d58');
+  const {r:box}=brushes(grass.getContext('2d'));
   box(0,86,160,30,'#173446');
   for(let i=0;i<32;i++){
     const y=81+Math.round(Math.sin(i*3.6)*2);
@@ -83,7 +73,7 @@ function terrain(t) {
   }
   for(let i=0;i<60;i++)box((i*21)%160,94+(i*7)%22,4,2,'#234152');
 }
-function statusBar() {
+function statusBar({r:box,poly}) {
   for(let i=0;i<3;i++){
     const x=8+i*12;
     poly(night,x,8,x+2,6,x+4,6,x+5,7,x+6,6,x+8,6,x+10,8,x+10,11,x+5,16,x,11);
@@ -97,7 +87,7 @@ const glyphs={
   P:'1e11111e101010',R:'1e11111e141211',E:'1f10101e10101f',S:'0f10100e01011e',
   T:'1f040404040404',A:'0e11111f111111',' ':'00000000000000'
 };
-function pixelType(text,x,y,colour) {
+function pixelType(text,x,y,colour,box) {
   for(const letter of text){
     const rows=glyphs[letter].match(/../g);
     rows.forEach((row,j)=>{
@@ -105,6 +95,12 @@ function pixelType(text,x,y,colour) {
     });
     x+=6;
   }
+}
+{
+  const pen=brushes(display.getContext('2d'));
+  statusBar(pen);
+  pen.r(33,96,94,15,night);pen.r(36,94,88,2,night);pen.r(36,111,88,1,'#ffa436');
+  pixelType('PRESS START',51,100,'#fffbd3',pen.r);
 }
 
 
@@ -154,7 +150,7 @@ launch.style.setProperty('--level-count',max);
 const map=$('#map'), help=$('#help');
 let level=0, preview=false, toolsOpen=false, origin=0, place=0, miles=0;
 let phase=0, isPlaying=false, lcdLive=true, stageLive=false, look=0;
-let paintJob=0, painted=0, lastScroll=0;
+let paintJob=0, painted=-100, lastScroll=0;
 function lcdText(str,x,y,size,tone='#fff2cd'){
   ctx.font='bold '+size+'px monospace';ctx.textAlign='center';ctx.fillStyle=tone;
   ctx.fillText(str,x,y,150);
@@ -170,9 +166,7 @@ function portrait(t) {
       }
     }
   }
-  statusBar();
-  box(33,96,94,15,night);box(36,94,88,2,night);box(36,111,88,1,'#ffa436');
-  pixelType('PRESS START',51,100,'#fffbd3');
+  ctx.drawImage(display,0,0);
   if(t%1150<845)poly('#ff8937',40,99,46,103,40,107);
 }
 function renderPocket(t){
@@ -213,15 +207,17 @@ function paintLevel(t) {
   const travelX=w*.62, mix=smooth(center);
   // Leave space for the entire landmark on portrait screens.
   const offset=Math.min(0,(w*.29-130)/.86);
-  if(mix<1){
+  // At the ends of the wipe even the longest streak is outside the canvas.
+  const outgoing=mix<.94;
+  if(outgoing){
     renderScene(scene,w,start,offset-center*travelX,t);
     floorTrack(scene,w,start,miles);
   }
-  if(mix>0){
-    const pen=mix===1?scene:blendPen;
+  if(mix>.06){
+    const pen=outgoing?blendPen:scene;
     renderScene(pen,w,next,offset+(1-center)*travelX,t);
     floorTrack(pen,w,next,miles);
-    if(mix<1)crossWorlds(scene,blend,mix,start,next);
+    if(outgoing)crossWorlds(scene,blend,mix,start,next);
   }
   const runner=w<400?.21:.418;
   const crossing=clamp(center*1.3-.15-(.5-runner)*.45);
@@ -250,17 +246,20 @@ function paint(t){
   scrollClock+=dt;
   scroller?.raf(scrollClock);
   if(warp.draw(t))schedulePaint();
-  const update=dirty || scrollY!==previous;
+  const update=dirty || scroller?.isScrolling==='smooth' || scrollY!==previous;
   if(update){
     dirty=false;
     frame(t,dt);
   }
-  if(update || t-jumpAt<740 || t-painted>=(stageLive||preview?30:46)){
+  // Camera, jumps and crossings follow the display refresh rate. The idle
+  // pixel animation doesn't need to repaint just because the pointer moved.
+  if(t-jumpAt<740 || t-painted>=(stageLive||preview?30:46) ||
+    (update && (stageLive || preview || motion.matches || phase>0))){
     if(stageLive)paintLevel(motion.matches?0:t);
     if(lcdLive)renderPocket(motion.matches?0:t);
     painted=t;
   }
-  if(scroller?.isAnimating || (!motion.matches && (lcdLive||stageLive)))schedulePaint();
+  if(scroller?.isScrolling==='smooth' || (!motion.matches && (lcdLive||stageLive)))schedulePaint();
 }
 function schedulePaint(){
   if(!paintJob)paintJob=requestAnimationFrame(paint);
@@ -275,7 +274,7 @@ function switchShell(){
   if(!motion.matches) $('.sprite').animate([
     {transform:'scale(1)'},{transform:'scale(1.28) rotate(12deg)'},{transform:'scale(1)'}
   ],{duration:330});
-  schedulePaint();
+  requestTick();
 }
 $('.sprite').addEventListener('click',switchShell);
 const bindings=[
@@ -422,6 +421,9 @@ $$('.about-text .title,.stack-top .title,.talk').forEach(el=>{
   text.replaceWith(span);
 });
 const stops=$('.stops');
+const routeProgress=document.createElement('i');
+const projectParts=$$('.typebar,#tagline,.game-actions');
+let arrivals=[];
 let showing=-1;
 function setOrder(first) {
   place=0;
@@ -432,6 +434,7 @@ function setOrder(first) {
     const j=current(i+origin);
     return `<button data-id="${j}" aria-label="Travel to ${projects[j].title}"><span>${short(projects[j])}</span></button>`;
   }).join('');
+  stops.append(routeProgress);
   $$('button',stops).forEach(b=>b.onclick=()=>goLevel(Number(b.dataset.id)));
 }
 setOrder(0);
@@ -446,7 +449,6 @@ function changeProject(id){
   name.classList.toggle('long',label.length>=10);
   name.classList.toggle('longest',label.length>=15);
   name.innerHTML=label.split(' ').map(s=>'<span class="word">'+s+'</span>').join(' ');
-  $$('.word',name).forEach((word,i)=>letters(word,word.textContent,i*2));
   $('#tagline').textContent=p.tagline;
   $('#read-case').dataset.project=id;
   const live=$('#visit');
@@ -460,18 +462,28 @@ function changeProject(id){
   });
   $('.forward').setAttribute('aria-label',id===current(origin-1)?'Continue to tech stack':'Next level');
   $('.prev').setAttribute('aria-label',id===origin?'Return to console':'Previous level');
+  arrivals.forEach(animation=>animation.cancel());
+  arrivals=[];
   if(motion.matches || !stageLive || (destination!==null && destination!==id))return;
-  $$('.type-glyph',name).forEach((el,i)=>el.animate([
-    {transform:'translate3d('+facing*40+'%,105%,0) rotate('+facing*14+'deg)'},
-    {transform:'none'}
-  ],{duration:395,delay:13*i,easing:'cubic-bezier(.16,.78,.13,1)',fill:'backwards'}));
-  $$('.typebar,#tagline,.game-actions').forEach((el,i)=>{
-    el.getAnimations().forEach(anim=>anim.cancel());
-    el.animate([{opacity:.35,transform:'translateX('+facing*(14+8*i)+'px)'},{opacity:1,transform:'none'}],
-      {duration:310,easing:'ease-out',delay:28*i,fill:'backwards'});
-  });
+  // A single title layer on phones keeps long names as cheap as short ones.
+  // Hold animation references so rapid changes don't force a style/layout flush.
+  if(stacked.matches){
+    arrivals.push(name.animate([
+      {opacity:0,transform:'translate3d('+facing*14+'px,8px,0)'},
+      {opacity:1,transform:'none'}
+    ],{duration:320,easing:'cubic-bezier(.2,.75,.25,1)'}));
+  }else{
+    $$('.word',name).forEach(word=>letters(word,word.textContent));
+    $$('.type-glyph',name).forEach((el,i)=>el.animate([
+      {transform:'translate3d('+facing*32+'%,105%,0) rotate('+facing*10+'deg)'},
+      {transform:'none'}
+    ],{duration:360,delay:11*i,easing:'cubic-bezier(.16,.78,.13,1)',fill:'backwards'}));
+  }
+  projectParts.forEach((el,i)=>arrivals.push(el.animate([
+    {opacity:.25,transform:'translateX('+facing*(10+4*i)+'px)'},{opacity:1,transform:'none'}
+  ],{duration:300,easing:'cubic-bezier(.2,.75,.25,1)',delay:24*i,fill:'backwards'})));
 }
-const warp=fastTravel($('.warp'));
+const shutter=$('.warp'), warp=fastTravel(shutter);
 let scroller, destination=null, pendingFocus=null, scrubbing=false;
 function cancelNavigation(){
   warp.cancel();
@@ -479,11 +491,26 @@ function cancelNavigation(){
   pendingFocus=null;
   scrubbing=false;
 }
+// Lenis normally installs non-passive listeners for touch as well as wheel,
+// even with syncTouch off. Let the browser start pans without waiting for JS.
+const wheelEvents={
+  addEventListener(type,fn,options){
+    if(type==='wheel')window.addEventListener(type,fn,options);
+  },
+  removeEventListener(type,fn,options){
+    if(type==='wheel')window.removeEventListener(type,fn,options);
+  }
+};
+addEventListener('touchmove',event=>{
+  if(!scroller || scroller.isStopped || event.target===scrubber)return;
+  if(scroller.isScrolling==='smooth')scroller.reset();
+  if(destination!==null || pendingFocus || scrubbing || !shutter.hidden)cancelNavigation();
+},{passive:true});
 function configureScroll(){
   scroller?.destroy();
   cancelNavigation();
   // Touch momentum and reduced-motion scrolling stay under browser control.
-  scroller=motion.matches ? null : new Lenis({lerp:.135, syncTouch:false});
+  scroller=motion.matches ? null : new Lenis({lerp:.135, eventsTarget:wheelEvents});
   scroller?.on('virtual-scroll',({event,deltaY})=>{
     if(deltaY && !event.ctrlKey && !$('dialog[open]')){
       cancelNavigation();
@@ -798,6 +825,7 @@ $$('[data-reveal]').forEach(el=>revealObserver.observe(el));
 document.body.classList.add('watch');
 
 const hero=$('.hero'), slot=$('.console-slot'), lift=$('.lift'), machine=$('.machine');
+const cinema=$('.cinema'), gameTop=$('.game-top'), copy=$('.project-copy'), bar=$('.bar');
 const intro=$('.intro'), note=$('.note'), foot=$('.herofoot');
 const transfer=nameTransfer(hero);
 const develop=developPrint($('.negative'),photo);
@@ -815,32 +843,38 @@ for(const node of [quote,$('em',quote)]){
   }
 }
 textNodes.push(...$$('span',quote));
-const menuLinks=$$('.nav a'), sections=menuLinks.map(a=>$(a.hash));
+const menuLinks=$$('.nav a'), stack=$('#stack'), about=$('#about');
 
 const rail=$('.rail'), scrubber=$('input',rail), card=$('.photo'), timeline=$('#timeline');
 const finish=$('.finish'), finalPen=finish.getContext('2d');
 const milestones=$$('details',timeline);
 let finishReached=false;
 let artWidth=0, artHeight=0;
+let cx=0, cy=0, sw=0, targetScale=1;
 let height=0, viewport=0, step=0, previous=scrollY, lastDirection=0;
-let footerHeight=0, railHeight=0;
+let footerHeight=0, railHeight=0, total=1, stackTop=0, aboutTop=0, aboutBottom=0;
 const railOutput=$('output',rail), thumb=$('canvas',railOutput);
 const thumbScene=surface(480,270), thumbPen=thumbScene.getContext('2d');
 const thumbView=thumb.getContext('2d');
 const handle=$('.sprite svg').cloneNode(true);
+const railFill=$('.rail-track>i');
 $('.rail-track').append(handle);
 let hoverPosition=null, checkpoints=[], previewId;
 
 // The native range and the miniature map use the same scroll coordinates.
 function measureRail(){
-  const total=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  stackTop=stack.offsetTop;
+  aboutTop=about.offsetTop;
+  aboutBottom=aboutTop+about.offsetHeight;
+  total=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  if(!railHeight)return;
   checkpoints=[{top:0,name:'Home'}];
   for(let i=0;i<(step?max:1);i++){
     checkpoints.push({top:height+distanceTo(i),index:i});
   }
   checkpoints.push(
-    {top:$('#stack').offsetTop,name:'Tech stack'},
-    {top:$('#about').offsetTop,name:'About me'},
+    {top:stackTop,name:'Tech stack'},
+    {top:aboutTop,name:'About me'},
     {top:total,name:'Contact'}
   );
   const ticks=$('.rail-ticks');
@@ -872,9 +906,11 @@ function showPreview(proportion,total){
       railOutput.style.setProperty('--tint',levels[id][6]);
     }else railOutput.style.removeProperty('--tint');
   }
-  $('b',railOutput).textContent=title;
-  $('small',railOutput).textContent=id<0?round(pos*100)+'%':'LVL '+projects[id].index;
-  railOutput.style.top=pos*100+'%';
+  const caption=$('b',railOutput), info=$('small',railOutput);
+  const subtitle=id<0?round(pos*100)+'%':'LVL '+projects[id].index;
+  if(caption.textContent!==title)caption.textContent=title;
+  if(info.textContent!==subtitle)info.textContent=subtitle;
+  railOutput.style.transform='translateY('+pos*railHeight+'px)';
 }
 rail.addEventListener('pointermove',e=>{
   const rect=rail.getBoundingClientRect();
@@ -896,6 +932,11 @@ function measure(){
   step=Math.max(0,(travel.offsetHeight-viewport)/max);
   artWidth=Math.max(1,art.clientWidth);
   artHeight=Math.max(1,art.clientHeight);
+  // Offsets stay in the hero's coordinate system, even during the boot animation.
+  sw=slot.offsetWidth;
+  cx=slot.offsetParent.offsetLeft+slot.offsetLeft+sw/2;
+  cy=slot.offsetParent.offsetTop+slot.offsetTop+slot.offsetHeight/2;
+  targetScale=Math.max(artWidth/(sw*.752),viewport/(sw*.545))*1.04;
   railHeight=rail.offsetHeight;
   footerHeight=$('footer').offsetHeight;
   launch.style.setProperty('--pin-top',Math.min(0,viewport-height)+'px');
@@ -906,6 +947,7 @@ function measure(){
   paintFinish(0);
   measureRail();
   if(!motion.matches)transfer.measure();
+  painted=-100;
   shownProgress=-1;
   // Preserve the active project through rotation and motion-preference changes.
   if(isPlaying && (oldStep!==step || oldHeight!==height)){
@@ -957,35 +999,98 @@ function paintFinish(p) {
   }
   if(p===1 || p<.78)finishReached=p===1;
 }
+// Keep the zoom and the interface on separate curves. The artwork follows
+// the LCD, while text stays proportional and eases in as the camera lands.
+function camera(p,dt,reduce){
+  const enter=smooth(clamp((p-.055)/.41)), fade=smooth(clamp(p/(stacked.matches?.14:.19)));
+  const zoom=smooth(clamp((p-.32)/.60));
+  const scale=1+.18*enter+(targetScale-1.18)*zoom**1.45;
+  const tx=(artWidth/2-cx)*enter;
+  const ty=(height-viewport/2-cy+.284*sw*scale)*enter;
+  if(!reduce){
+    const follow=1-Math.exp(-dt/65);
+    mx+=(px-mx)*follow; my+=(py-my)*follow;
+    if(Math.abs(mx-px)+Math.abs(my-py)>.01)requestTick();
+  }else mx=my=0;
+  const tilt=1-enter, rot=artWidth<=760?9:12;
+  machine.style.transform=tilt?'rotateZ('+rot*tilt+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)':'none';
+  // Park the shell at its natural size under the opaque stage. Hiding it
+  // forces the browser to rasterize all its shadows at full zoom on return.
+  lift.style.transform=p && p<.92?'translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')':'';
+  transfer.draw(p,cx+tx,cy+ty-.284*sw*scale);
+  intro.style.setProperty('--out',fade);
+  intro.toggleAttribute('inert',fade===1);
+  foot.toggleAttribute('inert',p>=.125);
+  foot.style.opacity=note.style.opacity=1-clamp(p*8);
+
+  if(p>.46 && p<.92){
+    const sx=Math.min(1,.755*sw*scale/artWidth), sy=Math.min(1,.545*sw*scale/viewport);
+    const x=artWidth*(1-sx)/2, y=viewport*(1-sy)/2;
+    game.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+sx+','+sy+')';
+    game.style.borderRadius=p<.62?'3%':'';
+    art.style.transform='scaleY('+Math.min(viewport/artHeight,1/sy)+')';
+    const fit=Math.min(sx,sy);
+    cinema.style.transform='scale('+(fit/sx)+','+(fit/sy)+')';
+  }else{
+    game.style.transform=game.style.borderRadius=art.style.transform=cinema.style.transform='';
+  }
+  game.style.opacity=reduce?1:smooth(clamp((p-.47)/.11));
+  const reveal=reduce?1:smooth(clamp((p-.66)/.24));
+  cinema.style.opacity=reveal;
+  gameTop.style.translate='0 '+(reveal-1)*20+'px';
+  copy.style.translate=(reveal-1)*22+'px 0';
+  bar.style.translate='0 '+(1-reveal)*22+'px';
+  shownProgress=p;
+}
+
+function updateRail(y,vh,atContact){
+  rail.classList.toggle('visible',y>vh*.25);
+  rail.classList.toggle('in-world',isPlaying);
+  const proportion=clamp(y/total);
+  if(!scrubbing && scrubber.valueAsNumber!==round(proportion*1000))scrubber.value=round(proportion*1000);
+  railFill.style.transform='scaleY('+proportion+')';
+  handle.style.translate='-50% calc(-50% + '+proportion*railHeight+'px)';
+  const chapter=atContact?'Contact':aboutTop-y<vh*.54?'About':
+    stackTop-y<vh*.54?'Stack':isPlaying?short(projects[level]):'Home';
+  if(hoverPosition!=null || document.activeElement===scrubber)showPreview(proportion,total);
+  const description=chapter+' '+round(proportion*100)+'%';
+  if(scrubber.getAttribute('aria-valuetext')!==description)scrubber.setAttribute('aria-valuetext',description);
+}
+
 function frame(t,dt){
   const reduce=motion.matches, vh=innerHeight;
   // Media styles can take effect a frame before the change event is delivered.
-  if(syncLayout || reduce!==(step===0))measure();
-  const y=Math.max(0,scroller?.isAnimating?scroller.animatedScroll:scrollY), delta=y-previous;
+  const layout=syncLayout || reduce!==(step===0);
+  if(layout)measure();
+  const y=Math.max(0,scroller?.isScrolling==='smooth'?scroller.animatedScroll:scrollY), delta=y-previous;
   const direction=Math.sign(delta);
   if(direction && direction!==Math.sign(lastDirection))lastDirection=0;
   lastDirection+=delta; previous=y;
 
-  const slotBounds=slot.getBoundingClientRect(), bounds=hero.getBoundingClientRect();
-  const sectionRects=sections.map(el=>el.getBoundingClientRect());
-  const qr=quote.getBoundingClientRect(), pic=card.getBoundingClientRect(), lines=timeline.getBoundingClientRect();
-  const inHistory=lines.top<vh && lines.bottom>0;
+  // No live layout reads from the lower page while the console is pinned.
+  const nearAbout=y+vh>=aboutTop;
+  const qr=nearAbout && quote.getBoundingClientRect();
+  const pic=nearAbout && card.getBoundingClientRect();
+  const lines=nearAbout && timeline.getBoundingClientRect();
+  const inHistory=nearAbout && lines.top<vh && lines.bottom>0;
   const markerTops=inHistory?milestones.map(el=>el.getBoundingClientRect().top):[];
-  const end=finish.getBoundingClientRect();
-  const total=Math.max(1,document.documentElement.scrollHeight-vh);
-  phase=reduce?0:clamp((y-height+viewport)/viewport);
-  if(y>8)document.documentElement.classList.remove('booting');
+  const end=nearAbout && finish.getBoundingClientRect();
+  const target=reduce?0:clamp((y-height+viewport)/viewport);
+  // Keep a fast native flick from skipping the entire camera move in a few
+  // frames. Ordinary pans, Lenis travel, restored positions and jumps stay exact.
+  if(!layout && scroller?.isScrolling==='native' && y<height+viewport*1.5 && Math.abs(target-phase)>dt/320){
+    phase+=Math.sign(target-phase)*dt/320;
+    requestTick();
+  }else phase=target;
+  if(y>8 && document.documentElement.classList.contains('booting'))document.documentElement.classList.remove('booting');
   isPlaying=reduce?inStaticWorld(y)
     :phase>.76 && y<height+step*max+viewport*.28;
-  stageLive=reduce?game.getBoundingClientRect().top<vh&&game.getBoundingClientRect().bottom>0:
+  stageLive=reduce?y+vh>height && y<height+viewport:
     phase>=.22 && y<height+step*max+viewport;
-  lcdLive=bounds.bottom>0 && phase<.59;
-  // The enlarged, shaded console is expensive even behind an opaque canvas.
-  hero.classList.toggle('covered',phase>=.94);
-  // Inert regions can't trap keyboard focus behind the active plane.
+  lcdLive=reduce?y<height:phase<.58;
   game.toggleAttribute('inert',!reduce && !isPlaying);
   hero.toggleAttribute('inert',!reduce && phase>.76);
-  if(pendingFocus && (pendingFocus===game?isPlaying:y<height*.25)){
+  if(pendingFocus && scroller?.isScrolling!=='smooth' && (pendingFocus===game?isPlaying:y<height*.25)){
     pendingFocus.focus({preventScroll:true});
     pendingFocus=null;
   }
@@ -993,57 +1098,16 @@ function frame(t,dt){
   header.classList.toggle('compact',y>26);
   if(y<50||lastDirection< -8||reduce)header.classList.remove('away');
   else if(lastDirection>18 && !header.classList.contains('expanded')) header.classList.add('away');
+  const probe=y+vh*.35;
+  const active=isPlaying?0:probe>=aboutTop && probe<aboutBottom?2:
+    probe>=stackTop && probe<aboutTop?1:-1;
   menuLinks.forEach((a,i)=>{
-    const rect=sectionRects[i];
-    if(i===0?isPlaying:rect.top<=vh*.35 && rect.bottom>vh*.35)a.setAttribute('aria-current','location');
+    if((i===active)===a.hasAttribute('aria-current'))return;
+    if(i===active)a.setAttribute('aria-current','location');
     else a.removeAttribute('aria-current');
   });
 
-  // Project the physical LCD rectangle onto the large canvas during the camera move.
-  if(lcdLive || phase<1 || shownProgress!==phase) {
-    const p=phase, enter=smooth(clamp((p-.075)/.42)), fade=smooth(clamp(p/(stacked.matches?.105:.19)));
-    const zoom=smooth(clamp((p-.34)/.66)), sw=slotBounds.width;
-    const targetScale=Math.max(artWidth/(sw*.752),viewport/(sw*.545))*1.04;
-    const scale=1+.18*enter+(targetScale-1.18)*zoom**1.45;
-    const cx=slotBounds.left+sw/2, cy=slotBounds.top-bounds.top+slotBounds.height/2;
-    const tx=(artWidth/2-cx)*enter;
-    const ty=(height-viewport/2-cy+.284*sw*scale)*enter;
-    if(!reduce){
-      const follow=1-Math.exp(-dt/65);
-      mx+=(px-mx)*follow; my+=(py-my)*follow;
-      if(Math.abs(mx-px)+Math.abs(my-py)>.01)requestTick();
-    }else mx=my=0;
-    const tilt=1-enter, rot=innerWidth<=760?9:12;
-    // Once the LCD and the stage coincide, flatten the shell into the zoom
-    // layer. Keeping the perspective tree alive forces large shadow repaints.
-    lift.classList.toggle('projected',p>=.59);
-    machine.style.transform=tilt?'rotateZ('+rot*tilt+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)':'none';
-    lift.style.transform=p?'translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')':'';
-    transfer.draw(p,cx+tx,cy+ty-.284*sw*scale);
-    intro.style.setProperty('--out',fade);
-    intro.toggleAttribute('inert',fade===1);
-    foot.toggleAttribute('inert',p>=.125);
-    foot.style.opacity=note.style.opacity=1-clamp(p*8);
-    if(p>.46 && p<.99){
-      const x=Math.max(0,(artWidth-.755*sw*scale)*.5);
-      const yPad=Math.max(0,(viewport-.545*sw*scale)*.5);
-      // Scale the composited viewport, avoiding a fresh full-screen mask every frame.
-      const sx=1-2*x/artWidth, sy=1-2*yPad/viewport;
-      game.style.transform='translate3d('+x+'px,'+yPad+'px,0) scale('+sx+','+sy+')';
-      game.style.borderRadius=p<.72?(sw*.022*(1-zoom))+'px':'';
-      art.style.transform='scaleY('+Math.min(viewport/artHeight,1/sy)+')';
-      const fit=Math.min(sx,sy);
-      game.style.setProperty('--hud-scale',(fit/sx)+','+(fit/sy));
-    }else{
-      game.style.transform='';
-      game.style.borderRadius='';
-      art.style.transform='';
-      game.style.removeProperty('--hud-scale');
-    }
-    game.style.opacity=reduce?1:smooth(clamp((p-.49)/.10));
-    game.style.setProperty('--hud',smooth(clamp((p-.71)/.26)));
-    shownProgress=p;
-  }
+  if(lcdLive || shownProgress!==phase)camera(phase,dt,reduce);
   if(!reduce){
     const raw=clamp((y-height)/Math.max(1,step*max))*max;
     const center=Math.min(max-1,raw<1.45?raw/1.45:raw-.45);
@@ -1059,8 +1123,8 @@ function frame(t,dt){
     const goal=center+(resting-center)*settle;
     if(Math.abs(place-goal)>1 || !stageLive || scrubbing)place=goal;
     else {
-      const follow=(goal-place)*(1-Math.exp(-dt/55));
-      const limit=dt/485;
+      const follow=(goal-place)*(1-Math.exp(-dt/42));
+      const limit=dt/385;
       place+=Math.max(-limit,Math.min(limit,follow));
     }
     if(Math.abs(place-resting)<.0005)place=resting;
@@ -1068,22 +1132,13 @@ function frame(t,dt){
     changeProject(current(origin+round(place)));
   }else changeProject(current(origin+round(place)));
 
-  stops.style.setProperty('--travel',place/(max-1));
-  rail.classList.toggle('visible',y>vh*.25);
-  rail.classList.toggle('in-world',isPlaying);
-  const proportion=clamp(y/total);
-  if(!scrubbing)scrubber.value=round(proportion*1000);
-  rail.style.setProperty('--progress',proportion);
-  rail.style.setProperty('--position',proportion*100+'%');
-  const chapter=end.top<vh*.65?'Contact':sectionRects[2].top<vh*.54?'About':
-    sectionRects[1].top<vh*.54?'Stack':isPlaying?short(projects[level]):'Home';
-  if(railHeight && (hoverPosition!=null || document.activeElement===scrubber))showPreview(proportion,total);
-  const description=chapter+' '+round(proportion*100)+'%';
-  if(scrubber.getAttribute('aria-valuetext')!==description)scrubber.setAttribute('aria-valuetext',description);
+  routeProgress.style.transform='scaleX('+place/(max-1)+')';
+  if(railHeight)updateRail(y,vh,nearAbout && end.top<vh*.65);
 
-  const exit=clamp(1-sectionRects[1].top/viewport);
+  const exit=clamp(1-(stackTop-y)/viewport);
   if(!reduce && exit>0 && exit<1)drawSeam(seam,exit,levels[current(origin-1)]);
-  game.style.setProperty('--exit',reduce?0:smooth(exit));
+  art.style.translate=reduce || !exit?'':'0 '+smooth(exit)*32+'svh';
+  if(!nearAbout)return;
   if(pic.top<vh&&pic.bottom>0){
     const scan=reduce?1:smooth(clamp((vh*.95-pic.top)/Math.min(pic.height*.85,vh*.56)));
     develop(scan);
@@ -1127,7 +1182,12 @@ if(matchMedia('(hover:hover) and (pointer:fine)').matches) {
 addEventListener('scroll',requestTick,{passive:true});
 
 function resize(){syncLayout=true;requestTick()}
-addEventListener('resize',resize);
+addEventListener('resize',()=>{
+  // Address bar expansion changes innerHeight on phones without changing
+  // the stable svh scene. ResizeObserver covers actual hero / stage changes.
+  if(innerWidth===artWidth && matchMedia('(pointer:coarse)').matches)requestTick();
+  else resize();
+});
 const observer=new ResizeObserver(resize);
 [hero,game].forEach(el=>observer.observe(el));
 document.fonts.ready.then(resize);
@@ -1155,7 +1215,7 @@ $('.replay').addEventListener('click',()=>{
   requestTick();
 });
 configureScroll();
-warmScenes(max);
+warmScenes();
 
 
 (() => {
