@@ -141,7 +141,10 @@ function avatarTrack(c,w,x,t,miles,walk,mini=false,crossing=0){
 
 // One controller drives both the tiny screen and the full-width scene.
 const canvas=$('#stage'), screen=$('.screen'), scene=canvas.getContext('2d',{alpha:false});
-const art=$('.panorama'), shade=$('.shade'), game=$('.world'), launch=$('.launch'), travel=$('#work');
+const art=$('.panorama'), game=$('.world'), launch=$('.launch'), travel=$('#work');
+const lens=$('.lens'), lensPen=lens.getContext('2d',{alpha:false});
+const shellImage=$('.console-skin');
+shellImage.addEventListener('load',requestTick);
 const photo=new Image();
 photo.src='assets/pocket.png';
 const demo=surface(365,270), demoPen=demo.getContext('2d');
@@ -243,12 +246,15 @@ function paint(t){
     }
     return;
   }
-  const gap=t-lastFrame, dt=gap>250?16.67:Math.max(0,Math.min(gap,50));
+  const gap=t-lastFrame, dt=gap>1000?16.67:Math.max(0,Math.min(gap,50));
   // A sustained low frame rate is more useful than a device-name heuristic.
   // Drop decorative layers once per visit, without changing the scroll range.
-  if(slowFrames<5 && (lcdLive || stageLive) && lastFrame && gap>0 && gap<500 && !motion.matches){
-    slowFrames=gap>28?slowFrames+1:Math.max(0,slowFrames-1);
-    if(slowFrames===5)document.documentElement.classList.add('light-effects');
+  if(slowFrames<5 && (lcdLive || stageLive) && lastFrame && gap>0 && !motion.matches){
+    slowFrames=gap>28?Math.min(5,slowFrames+(gap>100?2:1)):Math.max(0,slowFrames-1);
+    if(slowFrames===5){
+      document.documentElement.classList.add('light-effects');
+      dirty=true;
+    }
   }
   lastFrame=t;
   scrollClock+=dt;
@@ -265,6 +271,9 @@ function paint(t){
     (update && (stageLive || preview || motion.matches || phase>0))){
     if(stageLive)paintLevel(motion.matches?0:t);
     if(lcdLive)renderPocket(motion.matches?0:t);
+    // The magnified LCD uses the stage bitmap directly, at its native pixel
+    // resolution. No scene is rendered twice and no canvas grows with the zoom.
+    if(phase>lensStart && phase<landing)lensPen.drawImage(canvas,0,0);
     painted=t;
   }
   if(scroller?.isScrolling==='smooth' || (!motion.matches && (lcdLive||stageLive)))schedulePaint();
@@ -274,9 +283,13 @@ function schedulePaint(){
 }
 photo.onload=()=>{painted=-100;requestTick()};
 document.addEventListener('visibilitychange',requestTick);
+function applySkin(){
+  machine.dataset.skin=String(skin);
+  shellImage.src='assets/console-'+['orange','graphite','blue'][skin]+'.webp';
+}
 function switchShell(){
   skin=current(skin+1)%3;
-  $('.machine').dataset.skin=String(skin);
+  applySkin();
   $('#announcement').textContent=['Orange','Graphite','Blue'][skin]+' console';
   play([440,659,880]);
   if(!motion.matches) $('.sprite').animate([
@@ -860,7 +873,8 @@ const finish=$('.finish'), finalPen=finish.getContext('2d');
 const milestones=$$('details',timeline);
 let finishReached=false;
 let artWidth=0, artHeight=0;
-let cx=0, cy=0, sw=0, lcdScale=1, cropX=1, cropY=1;
+const lensStart=.38, lensReady=.445, handoff=.78, landing=.83;
+let cx=0, cy=0, lcdWidth=0, lcdHeight=0, fullScale=1, cropX=1, cropY=1;
 let syncMotion=true, settledAt=null, scan=0;
 let height=0, viewport=0, step=0, previous=scrollY, lastDirection=0;
 let footerHeight=0, railHeight=0, total=1, stackTop=0, aboutTop=0, aboutBottom=0;
@@ -944,19 +958,21 @@ function measure(){
   artWidth=Math.max(1,art.clientWidth);
   artHeight=Math.max(1,art.clientHeight);
   // Offsets stay in the hero's coordinate system, even during the boot animation.
-  sw=slot.offsetWidth;
+  const sw=parseFloat(getComputedStyle(slot).width);
   cx=slot.offsetParent.offsetLeft+slot.offsetLeft+sw/2;
-  cy=slot.offsetParent.offsetTop+slot.offsetTop+slot.offsetHeight/2;
-  // Start the panorama with the exact same centred crop as the LCD.
-  const sx=sw*.759*1.18/artWidth, sy=sw*.759*1.18*116/160/artHeight;
-  lcdScale=Math.max(sx,sy);
-  cropX=sx/lcdScale;
-  cropY=sy/lcdScale;
+  cy=slot.offsetParent.offsetTop+slot.offsetTop+sw*.3921375;
+  lcdWidth=sw*.759;
+  lcdHeight=lcdWidth*116/160;
+  // Clear the rounded corners as well as both viewport edges.
+  fullScale=Math.max(artWidth/lcdWidth,viewport/lcdHeight)*1.04;
+  const sx=lcdWidth/artWidth, sy=lcdHeight/artHeight;
+  cropX=sx/Math.max(sx,sy);
+  cropY=sy/Math.max(sx,sy);
   railHeight=rail.offsetHeight;
   footerHeight=$('footer').offsetHeight;
   launch.style.setProperty('--pin-top',Math.min(0,viewport-height)+'px');
   const pixels=Math.max(300,Math.min(616,round(artWidth*270/artHeight)));
-  if(canvas.width!==pixels)canvas.width=blend.width=pixels;
+  if(canvas.width!==pixels)canvas.width=blend.width=lens.width=pixels;
   const finishWidth=Math.max(210,Math.min(780,round(innerWidth/2.5)));
   const seamWidth=Math.max(160,Math.min(620,round(innerWidth/3.5)));
   if(finish.width!==finishWidth)finish.width=finishWidth;
@@ -1016,15 +1032,15 @@ function paintFinish(p) {
   }
   if(p===1 || p<.78)finishReached=p===1;
 }
-// Set the console down once. From here only the flat artwork expands, with
-// a uniform scale and a widening crop. The controls never change size.
+// The camera follows the LCD, not a second panel floating above the console.
+// Zoom the shell, bezel and both LCD buffers as a single unit. Only hand off
+// to the page once the opening itself surrounds the viewport.
 function camera(p,dt,reduce){
   const enter=smooth(clamp((p-.035)/.365)), fade=smooth(clamp(p/(stacked.matches?.16:.19)));
-  const expand=smooth(clamp((p-.41)/.47));
-  const rise=(viewport-artHeight)*.5;
-  const scale=1+.18*enter;
+  const zoom=smooth(clamp((p-.26)/.55));
+  const scale=(1+.16*enter)*(fullScale/1.16)**zoom;
   const tx=(artWidth/2-cx)*enter;
-  const ty=(height-viewport/2-cy+.283*sw*scale)*enter-rise*expand;
+  const ty=(height-viewport/2-cy)*enter;
   if(!reduce){
     const follow=1-Math.exp(-dt/65);
     mx+=(px-mx)*follow; my+=(py-my)*follow;
@@ -1032,31 +1048,39 @@ function camera(p,dt,reduce){
   }else mx=my=0;
   // Keep a fraction of a degree of tilt under the expanding scene. Changing
   // to axis-aligned rasterization at the handoff can stall the first swipe.
-  const tilt=1-.975*enter, rot=artWidth<=760?9:12;
+  const tilt=(1-.975*enter)*(1-.94*zoom), rot=artWidth<=760?9:12;
+  // Use the cached shell from the first moving frame. The full desktop
+  // controls would otherwise redraw their shadows at each new zoom level.
+  machine.classList.toggle('printed',!!shellImage.naturalWidth && (compactMotion.matches || slowFrames===5 || enter>0));
   machine.style.transform=compactMotion.matches
     ? 'rotate('+rot*tilt+'deg) skewY('+(-2.9*tilt*tilt)+'deg) scale('+(1-.025*tilt*tilt)+')'
     : 'rotateZ('+rot*tilt+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)';
-  lift.style.transform=p?'translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')':'';
-  hero.style.visibility=p>=.78?'hidden':'';
-  transfer.draw(p,cx+tx,cy+ty-.283*sw*scale);
+  lift.style.transform=p && p<landing?'translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')':'';
+  hero.style.visibility=p>=landing?'hidden':'';
+  transfer.draw(p,cx+tx,cy+ty);
   intro.style.setProperty('--out',fade);
   intro.toggleAttribute('inert',fade===1);
   foot.toggleAttribute('inert',p>=.125);
   foot.style.opacity=note.style.opacity=1-clamp(p*8);
 
-  const remaining=1-expand;
-  if(!reduce && p>.39 && remaining){
-    const zoom=1+(lcdScale-1)*remaining;
-    const shift=rise*remaining;
-    art.style.transform='translate3d(0,'+shift+'px,0) scale('+zoom+')';
-    const insetX=50*(1-cropX)*remaining, insetY=50*(1-cropY)*remaining;
-    art.style.clipPath='inset('+insetY+'% '+insetX+'% round '+remaining*2+'%)';
-  }else{
-    art.style.transform=art.style.clipPath='';
+  const clarity=smooth(clamp((p-lensStart)/(lensReady-lensStart)));
+  screen.style.setProperty('--reflection',.29*(1-clarity));
+  lcd.style.opacity=clarity===1?0:1;
+  lens.style.opacity=clarity;
+  if(p>lensStart && p<landing){
+    const w=lcdWidth*scale, h=lcdHeight*scale;
+    // Preserve the landscape's proportions. On phones, reveal the dark
+    // area below the ground as the top edge of the LCD rises into place.
+    const cover=Math.min(1,Math.max(w/artWidth,h/artHeight));
+    // Round off the final part of the zoom without ever exposing a gap.
+    const ease=clamp((cover-.72)/.28);
+    const fit=cover+(1-cover)*ease*ease;
+    const rise=(viewport-artHeight)*.5*smooth(clamp((h/viewport-.32)/.68));
+    lens.style.transform='translateY('+(-100*rise/h)+'%) scale('+
+      (artWidth*fit/w)+','+(artHeight*fit/h)+')';
   }
-  game.style.opacity=reduce?1:smooth(clamp((p-.39)/.07));
-  shade.style.opacity=reduce?1:smooth(clamp((p-.46)/.29));
-  const reveal=reduce?1:smooth(clamp((p-.68)/.25));
+  game.style.opacity=reduce?1:smooth(clamp((p-handoff)/(landing-handoff)));
+  const reveal=reduce?1:smooth(clamp((p-.74)/.19));
   cinema.style.opacity=reveal;
   gameTop.style.translate='0 '+(reveal-1)*20+'px';
   copy.style.translate=(reveal-1)*22+'px 0';
@@ -1144,18 +1168,18 @@ function frame(t,dt){
   const instant=syncMotion || reduce || !shutter.hidden || y>=stackTop-viewport;
   syncMotion=false;
   const smoothTravel=scroller?.isScrolling==='smooth';
-  const limit=dt/315;
+  const limit=dt/430;
   phase=instant || (smoothTravel && Math.abs(target-phase)<=limit)
     ? target : follow(phase,target,dt,48,limit);
   if(phase!==target)requestTick();
   if(y>8 && document.documentElement.classList.contains('booting'))document.documentElement.classList.remove('booting');
   isPlaying=reduce?inStaticWorld(y)
-    :phase>.76 && y<height+step*max+viewport*.28;
+    :phase>.8 && y<height+step*max+viewport*.28;
   stageLive=reduce?y+vh>height && y<height+viewport:
     phase>=.22 && y<height+step*max+viewport;
-  lcdLive=reduce?y<height:phase<.46;
+  lcdLive=reduce?y<height:phase<lensReady;
   game.toggleAttribute('inert',!reduce && !isPlaying);
-  hero.toggleAttribute('inert',!reduce && phase>.76);
+  hero.toggleAttribute('inert',!reduce && phase>.8);
   if(pendingFocus && scroller?.isScrolling!=='smooth' && (pendingFocus===game?isPlaying:y<height*.25)){
     pendingFocus.focus({preventScroll:true});
     pendingFocus=null;
@@ -1261,7 +1285,7 @@ $('.replay').addEventListener('click',()=>{
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
   $('.brand').focus({preventScroll:true});
   stars=skin=0;preview=toolsOpen=false;
-  machine.dataset.skin='0';setOrder(0);refreshPocket();
+  applySkin();setOrder(0);refreshPocket();
   $$('.loot').forEach(span=>span.textContent='00');
   play([330,494,659]);
   if(!motion.matches) {
