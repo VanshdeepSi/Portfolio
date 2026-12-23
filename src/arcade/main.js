@@ -142,7 +142,6 @@ function avatarTrack(c,w,x,t,miles,walk,mini=false,crossing=0){
 // One controller drives both the tiny screen and the full-width scene.
 const canvas=$('#stage'), screen=$('.screen'), scene=canvas.getContext('2d',{alpha:false});
 const art=$('.panorama'), game=$('.world'), launch=$('.launch'), travel=$('#work');
-const lens=$('.lens'), lensPen=lens.getContext('2d',{alpha:false});
 const shellImage=$('.console-skin');
 shellImage.addEventListener('load',requestTick);
 const photo=new Image();
@@ -184,6 +183,14 @@ function renderPocket(t){
     ctx.drawImage(canvas,(canvas.width-w)/2,135-half,w,2*half,0,58-h,160,h*2);
     if(h<58){
       box(0,58-h,160,1,ivoryText);box(0,57+h,160,1,ivoryText);
+    }else if(phase>straight){
+      // Blend just the 160px preview into the same crop for a few frames.
+      // Keeping the rounded viewport opaque avoids a second compositing pass.
+      scene.save();
+      scene.imageSmoothingEnabled=false;
+      scene.globalAlpha=1-smooth((phase-straight)/(lcdEnd-straight));
+      scene.drawImage(lcd,(canvas.width-w)/2,135-half,w,2*half);
+      scene.restore();
     }
     return;
   }
@@ -271,9 +278,6 @@ function paint(t){
     (update && (stageLive || preview || motion.matches || phase>0))){
     if(stageLive)paintLevel(motion.matches?0:t);
     if(lcdLive)renderPocket(motion.matches?0:t);
-    // The magnified LCD uses the stage bitmap directly, at its native pixel
-    // resolution. No scene is rendered twice and no canvas grows with the zoom.
-    if(phase>lensStart && phase<landing)lensPen.drawImage(canvas,0,0);
     painted=t;
   }
   if(scroller?.isScrolling==='smooth' || (!motion.matches && (lcdLive||stageLive)))schedulePaint();
@@ -285,7 +289,9 @@ photo.onload=()=>{painted=-100;requestTick()};
 document.addEventListener('visibilitychange',requestTick);
 function applySkin(){
   machine.dataset.skin=String(skin);
-  shellImage.src='assets/console-'+['orange','graphite','blue'][skin]+'.webp';
+  const file='assets/console-'+['orange','graphite','blue'][skin];
+  $('picture source',machine).srcset=file+'-hd.webp';
+  shellImage.src=file+'.webp';
 }
 function switchShell(){
   skin=current(skin+1)%3;
@@ -873,7 +879,7 @@ const finish=$('.finish'), finalPen=finish.getContext('2d');
 const milestones=$$('details',timeline);
 let finishReached=false;
 let artWidth=0, artHeight=0;
-const lensStart=.38, lensReady=.445, handoff=.78, landing=.83;
+const straight=.4, lcdEnd=.445, landing=.78;
 let cx=0, cy=0, lcdWidth=0, lcdHeight=0, fullScale=1, cropX=1, cropY=1;
 let syncMotion=true, settledAt=null, scan=0;
 let height=0, viewport=0, step=0, previous=scrollY, lastDirection=0;
@@ -972,7 +978,7 @@ function measure(){
   footerHeight=$('footer').offsetHeight;
   launch.style.setProperty('--pin-top',Math.min(0,viewport-height)+'px');
   const pixels=Math.max(300,Math.min(616,round(artWidth*270/artHeight)));
-  if(canvas.width!==pixels)canvas.width=blend.width=lens.width=pixels;
+  if(canvas.width!==pixels)canvas.width=blend.width=pixels;
   const finishWidth=Math.max(210,Math.min(780,round(innerWidth/2.5)));
   const seamWidth=Math.max(160,Math.min(620,round(innerWidth/3.5)));
   if(finish.width!==finishWidth)finish.width=finishWidth;
@@ -1032,11 +1038,24 @@ function paintFinish(p) {
   }
   if(p===1 || p<.78)finishReached=p===1;
 }
-// The camera follows the LCD, not a second panel floating above the console.
-// Zoom the shell, bezel and both LCD buffers as a single unit. Only hand off
-// to the page once the opening itself surrounds the viewport.
+// Keep the stage in viewport coordinates. The bezel and its opening use
+// the same scale, so the pixel art only gets sampled once through the zoom.
+function frameDisplay(scale){
+  const w=lcdWidth*scale, h=lcdHeight*scale;
+  const radius=w*2.35/75.9;
+  game.style.clipPath='inset('+((viewport-h)/2)+'px '+((artWidth-w)/2)+'px round '+radius+'px)';
+
+  // Maintain the scene's proportions while the LCD reveals more of it.
+  // On phones, the landscape rises into the upper part of the screen.
+  const cover=Math.min(1,Math.max(w/artWidth,h/artHeight));
+  const ease=clamp((cover-.78)/.22);
+  const fit=cover+(1-cover)*ease*ease;
+  const shift=(viewport-artHeight)*.5*(1-smooth(clamp((h/viewport-.36)/.64)));
+  art.style.transform=fit===1 && !shift?'':'translate3d(0,'+shift+'px,0) scale('+fit+')';
+}
+
 function camera(p,dt,reduce){
-  const enter=smooth(clamp((p-.035)/.365)), fade=smooth(clamp(p/(stacked.matches?.16:.19)));
+  const enter=smooth(clamp((p-.035)/(straight-.035))), fade=smooth(clamp(p/(stacked.matches?.16:.19)));
   const zoom=smooth(clamp((p-.26)/.55));
   const scale=(1+.16*enter)*(fullScale/1.16)**zoom;
   const tx=(artWidth/2-cx)*enter;
@@ -1046,15 +1065,15 @@ function camera(p,dt,reduce){
     mx+=(px-mx)*follow; my+=(py-my)*follow;
     if(Math.abs(mx-px)+Math.abs(my-py)>.01)requestTick();
   }else mx=my=0;
-  // Keep a fraction of a degree of tilt under the expanding scene. Changing
-  // to axis-aligned rasterization at the handoff can stall the first swipe.
-  const tilt=(1-.975*enter)*(1-.94*zoom), rot=artWidth<=760?9:12;
+  // Keep the shell on the same compositing path as it straightens. Switching
+  // to an axis-aligned texture mid-swipe can stall the first zoom on mobile.
+  const tilt=1-enter, rot=(artWidth<=760?9:12)*tilt+.02*enter;
   // Use the cached shell from the first moving frame. The full desktop
   // controls would otherwise redraw their shadows at each new zoom level.
   machine.classList.toggle('printed',!!shellImage.naturalWidth && (compactMotion.matches || slowFrames===5 || enter>0));
   machine.style.transform=compactMotion.matches
-    ? 'rotate('+rot*tilt+'deg) skewY('+(-2.9*tilt*tilt)+'deg) scale('+(1-.025*tilt*tilt)+')'
-    : 'rotateZ('+rot*tilt+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)';
+    ? 'rotate('+rot+'deg) skewY('+(-2.9*tilt*tilt)+'deg) scale('+(1-.025*tilt*tilt)+')'
+    : 'rotateZ('+rot+'deg) rotateX('+((13-my*6)*tilt)+'deg) rotateY('+((-13+mx*7)*tilt)+'deg)';
   lift.style.transform=p && p<landing?'translate3d('+tx+'px,'+ty+'px,0) scale('+scale+')':'';
   hero.style.visibility=p>=landing?'hidden':'';
   transfer.draw(p,cx+tx,cy+ty);
@@ -1063,24 +1082,17 @@ function camera(p,dt,reduce){
   foot.toggleAttribute('inert',p>=.125);
   foot.style.opacity=note.style.opacity=1-clamp(p*8);
 
-  const clarity=smooth(clamp((p-lensStart)/(lensReady-lensStart)));
-  screen.style.setProperty('--reflection',.29*(1-clarity));
-  lcd.style.opacity=clarity===1?0:1;
-  lens.style.opacity=clarity;
-  if(p>lensStart && p<landing){
-    const w=lcdWidth*scale, h=lcdHeight*scale;
-    // Preserve the landscape's proportions. On phones, reveal the dark
-    // area below the ground as the top edge of the LCD rises into place.
-    const cover=Math.min(1,Math.max(w/artWidth,h/artHeight));
-    // Round off the final part of the zoom without ever exposing a gap.
-    const ease=clamp((cover-.72)/.28);
-    const fit=cover+(1-cover)*ease*ease;
-    const rise=(viewport-artHeight)*.5*smooth(clamp((h/viewport-.32)/.68));
-    lens.style.transform='translateY('+(-100*rise/h)+'%) scale('+
-      (artWidth*fit/w)+','+(artHeight*fit/h)+')';
+  if(p>straight && p<landing)frameDisplay(scale);
+  else {
+    game.style.clipPath='';
+    art.style.transform='';
   }
-  game.style.opacity=reduce?1:smooth(clamp((p-handoff)/(landing-handoff)));
-  const reveal=reduce?1:smooth(clamp((p-.74)/.19));
+  // Let the LCD supply the backing colour until the bezel clears the view.
+  // This avoids compositing another viewport-sized fill under the artwork.
+  screen.classList.toggle('zoomed',p>=lcdEnd);
+  game.style.background=p<landing && !reduce?'transparent':'';
+  game.style.opacity=reduce || p>straight?1:0;
+  const reveal=reduce?1:smooth(clamp((p-.766)/.164));
   cinema.style.opacity=reveal;
   gameTop.style.translate='0 '+(reveal-1)*20+'px';
   copy.style.translate=(reveal-1)*22+'px 0';
@@ -1177,7 +1189,7 @@ function frame(t,dt){
     :phase>.8 && y<height+step*max+viewport*.28;
   stageLive=reduce?y+vh>height && y<height+viewport:
     phase>=.22 && y<height+step*max+viewport;
-  lcdLive=reduce?y<height:phase<lensReady;
+  lcdLive=reduce?y<height:phase<lcdEnd;
   game.toggleAttribute('inert',!reduce && !isPlaying);
   hero.toggleAttribute('inert',!reduce && phase>.8);
   if(pendingFocus && scroller?.isScrolling!=='smooth' && (pendingFocus===game?isPlaying:y<height*.25)){

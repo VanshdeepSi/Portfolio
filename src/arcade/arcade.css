@@ -65,12 +65,13 @@ svg{fill:currentColor;flex:none}
 .menu{display:none}
 
 /* The opening spread */
-.hero{position:relative;display:flow-root;height:var(--stage);isolation:isolate;overflow:clip}
-.hero:before{position:absolute;content:"";inset:0;background:linear-gradient(110deg,#f5f4ed94 30%,transparent 70%),linear-gradient(var(--paper),transparent 22%,transparent 84%,var(--paper));z-index:-1}
+.hero{position:relative;display:flow-root;height:var(--stage);overflow:clip}
+.hero:before{position:absolute;content:"";inset:0;background:linear-gradient(110deg,#f5f4ed94 30%,transparent 70%),linear-gradient(var(--paper),transparent 22%,transparent 84%,var(--paper));pointer-events:none}
 .spread{height:100%;margin:auto;width:calc(100% - 2 * var(--edge));display:grid;grid-template-columns:53% 47%;align-items:center;padding-top:calc(var(--nav) - 2.4vw);padding-bottom:calc(var(--nav) - 3.8vw)}
 .intro{width:100%;position:relative;z-index:2;--out:0}
 .intro>:not(h1){opacity:calc(1 - var(--out));translate:0 calc(-24px * var(--out))}
-.transfer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;image-rendering:pixelated}
+/* Keep the last title particles visible as they land inside the LCD. */
+.transfer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;image-rendering:pixelated}
 .transfer[hidden],.rail canvas[hidden]{display:none}
 .open{display:inline-flex;align-items:center;gap:12px;font-size:clamp(11px,.86vw,16px);letter-spacing:.055em}
 .led{display:inline-block;position:relative;width:.73em;height:.73em;border-radius:100%;background:#319454;box-shadow:0 0 0 .31em #3cab621f;margin-left:.32em}
@@ -184,16 +185,15 @@ h1{position:relative;font:400 min(10.25vw,16.9svh)/1.015 var(--display);text-tra
 .machine[data-skin]:not([data-skin="0"]) .minikey:before{box-shadow:inset .12em .18em .2em #ffffff59,-.33em .7em 0 #080808,-.18em .5em .1em .71em #19191a99,-.16em .85em .28em .72em #ffffff47}
 
 /* Zoom around the centre of the LCD, 11.7 + 75.9 * 116 / 320 console units
-   from the top of the 135-unit shell. Both displays share its rounded clip. */
+   from the top of the 135-unit shell. */
 .lift{transform-origin:50% 39.21375em}
-.screen .lens{position:absolute;inset:0;height:100%;opacity:0;pointer-events:none}
 .console-skin{display:none;position:absolute;top:-4em;left:-16em;width:132em;height:166em;max-width:none;pointer-events:none}
 .printed .console-skin{display:block}
 .printed :is(.underside,.roller,.jack,.port,.paint,.bezel-name,.cross,.hub,.speaker,.screw,.round span,.minikey span),
 .printed :is(.dpad,.bezel,.pad,.ab,.minikey):before,.printed .screen:after{display:none}
 .printed .shell :is(.bezel,.round,.dpad,.screen){background:none!important;box-shadow:none!important;filter:none!important}
-.printed .shell .screen{background:var(--stage-bg)!important}
-.printed .screen:before{opacity:var(--reflection,.29)}
+.printed .shell .screen,.screen.zoomed{background:var(--stage-bg)!important}
+.screen.zoomed:before,.screen.zoomed:after,.screen.zoomed canvas{visibility:hidden}
 .printed .minikey{height:10.4em}
 .printed .shell :is(.round,.minikey):is(:active,.pressed){background:#0003!important}
 .booting .printed :is(.bezel,.ab,.choices,.dpad){animation:none}

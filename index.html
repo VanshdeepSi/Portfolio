@@ -93,14 +93,16 @@
       <div class="console-slot">
         <div class="lift">
           <div class="machine printed" role="group" aria-label="Pocket portfolio" aria-describedby="instructions">
-            <img class="console-skin" src="/assets/console-orange.webp" alt="" draggable="false">
+            <picture>
+              <source media="(min-width:1051px) and (pointer:fine)" srcset="/assets/console-orange-hd.webp">
+              <img class="console-skin" src="/assets/console-orange.webp" alt="" draggable="false">
+            </picture>
             <div class="underside"></div><div class="roller"></div><div class="jack"></div><div class="port"></div>
             <div class="shell">
               <div class="paint grain"></div>
               <div class="bezel">
                 <button class="screen" aria-label="Enter project world">
                   <canvas id="lcd" width="160" height="116" aria-hidden="true"></canvas>
-                  <canvas class="lens" width="480" height="270" aria-hidden="true"></canvas>
                 </button>
                 <div class="bezel-name" aria-hidden="true"><svg class="mark" viewBox="0 0 100 34"><use href="#vsb"/></svg><span class="model">Pocket</span><span class="power">POWER</span></div>
               </div>
